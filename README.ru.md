@@ -1,10 +1,11 @@
-[**English version →**](README.md)
+[**English version →**](README.md) · [**Документация →**](https://ooodnakov.github.io/voice-drop/ru/)
 
 # VoiceDrop
 
 [![ci](https://github.com/ooodnakov/voice-drop/actions/workflows/ci.yml/badge.svg)](https://github.com/ooodnakov/voice-drop/actions/workflows/ci.yml)
 [![release](https://github.com/ooodnakov/voice-drop/actions/workflows/release.yml/badge.svg)](https://github.com/ooodnakov/voice-drop/actions/workflows/release.yml)
 [![последний релиз](https://img.shields.io/github/v/release/ooodnakov/voice-drop?label=download)](https://github.com/ooodnakov/voice-drop/releases/latest)
+[![документация](https://img.shields.io/badge/docs-GitHub%20Pages-fe8019)](https://ooodnakov.github.io/voice-drop/ru/)
 ![платформы](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-4f9cf9)
 
 Маленькое окно, которое ведёт себя как одна напечатанная накладная: бросаешь на

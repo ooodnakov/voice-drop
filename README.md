@@ -1,10 +1,11 @@
-[**Русская версия →**](README.ru.md)
+[**Русская версия →**](README.ru.md) · [**Docs →**](https://ooodnakov.github.io/voice-drop/)
 
 # VoiceDrop
 
 [![ci](https://github.com/ooodnakov/voice-drop/actions/workflows/ci.yml/badge.svg)](https://github.com/ooodnakov/voice-drop/actions/workflows/ci.yml)
 [![release](https://github.com/ooodnakov/voice-drop/actions/workflows/release.yml/badge.svg)](https://github.com/ooodnakov/voice-drop/actions/workflows/release.yml)
 [![latest release](https://img.shields.io/github/v/release/ooodnakov/voice-drop?label=download)](https://github.com/ooodnakov/voice-drop/releases/latest)
+[![docs](https://img.shields.io/badge/docs-GitHub%20Pages-fe8019)](https://ooodnakov.github.io/voice-drop/)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-4f9cf9)
 
 A small desktop window that behaves like one printed consignment label: drop a

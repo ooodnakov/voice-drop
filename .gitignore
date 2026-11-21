@@ -31,3 +31,9 @@ run_out.txt
 # python bytecode
 __pycache__/
 *.pyc
+
+# docs site build
+/site/node_modules
+/site/.vitepress/cache
+/site/.vitepress/dist
+
