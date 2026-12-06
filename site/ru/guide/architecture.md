@@ -3,12 +3,12 @@
 ## Как это устроено
 
 ```text
-voice-drop ──▶ <tmp>/voicedrop/tg_send.py        (встроенная копия tg_send.py)
-           └─▶ <app>/runtime/python/… python tg_send.py --session … --chat …
+voice-drop ──▶ <base>/runtime/tg_send-<hash>.py  (встроенная копия tg_send.py)
+           └─▶ <base>/runtime/python/… python tg_send-<hash>.py --session … --chat …
 ```
 
 1. **Интерфейс (`ui/`)**: окно Tauri 2 на чистых HTML, CSS и JavaScript без бандлера, внешних шрифтов и сетевых ассетов (`script-src 'self'`).
-2. **Слой Rust (`src/main.rs`)**: отвечает за конфиг, portable/fallback-пути, развёртывание `runtime/python` (`uv` или `python -m venv`), блокировку второго экземпляра (`data/instance.lock`) и хранит `tg_send.py` внутри бинаря через `include_str!`. При запуске команд скрипт распаковывается в `<tmp>/voicedrop/tg_send.py` и вызывается через управляемый Python.
+2. **Слой Rust (`src/main.rs`)**: отвечает за конфиг, portable/fallback-пути, развёртывание `runtime/python` (`uv` или `python -m venv`), блокировку второго экземпляра (`data/instance.lock`) и хранит `tg_send.py` внутри бинаря через `include_str!`. При запуске команд скрипт атомарно распаковывается в приватный каталог `<base>/runtime/tg_send-<hash>.py` и вызывается через управляемый Python.
 3. **Бэкенд отправки (`tg_send.py`)**: работает через Telethon и `ffmpeg`:
    - аудио перекодируется в Opus 48 кГц моно (`-application voip`) и отправляется с `voice_note=True` (готовые Opus-файлы `.ogg`/`.oga`/`.opus` уходят без перекодирования);
    - видео обрезается до квадрата `480×480`, кодируется в H.264 baseline + AAC до 59 с и отправляется с `video_note=True`;
@@ -64,4 +64,4 @@ python tg_send.py --session <path> --api-id N --api-hash H --login-send-code +38
 | `VOICEDROP_2FA` | Пароль 2FA для `--login-2fa` | — |
 | `VOICEDROP_UPLOAD_TIMEOUT` | Таймаут загрузки в секундах (`0` отключает) | `900` |
 | `VOICEDROP_LOCK_TIMEOUT` | Таймаут ожидания блокировки сессии в секундах | `90` |
-| `VOICEDROP_SEND_TIMEOUT` | Общий таймаут процесса на стороне Rust-обёртки | — |
+| `VOICEDROP_SEND_TIMEOUT` | Общий таймаут процесса на стороне Rust-обёртки (`0` отключает) | `1800` |

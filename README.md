@@ -31,19 +31,21 @@ cannot get stuck at a login prompt without knowing what to paste.
 | macOS | `…universal.dmg`, `VoiceDrop-macos-universal.tar.gz` |
 | Linux | `…amd64.deb`, `…amd64.AppImage`, `VoiceDrop-linux-x64.tar.gz` |
 
-The archives are flat binary folders (`voice-drop` + `uv` + `README.md`) —
-unpack anywhere and run. Builds are unsigned: on macOS right-click → **Open** the
-first time (or `xattr -dr com.apple.quarantine /Applications/VoiceDrop.app`), on
-Windows expect a SmartScreen prompt.
+The archives are flat binary folders (`voice-drop`, docs, plus `uv` on Windows
+and Linux) — unpack anywhere and run. Builds are unsigned: on macOS right-click
+→ **Open** the first time (or
+`xattr -dr com.apple.quarantine /Applications/VoiceDrop.app`), on Windows expect
+a SmartScreen prompt.
 
 ## Requirements
 
 - `ffmpeg` — only for conversion: non-Opus audio and videos. Opus voice files
   and plain documents send without it. The Linux `.deb` pulls it in; otherwise
-  install it or drop the binary next to the app.
+  install it on `PATH` or drop the binary next to the app (or inside `bin/`).
 - Python 3.10+ **or** `uv` — the first launch provisions `runtime/python`
-  (`uv venv` + `uv pip install telethon`, or `python -m venv` + pip). The binary
-  archives ship `uv`, the installers rely on your system `uv`/python.
+  (`uv venv` + `uv pip install telethon`, or `python -m venv` + pip). The
+  Windows `.zip` and Linux `.tar.gz` archives ship `uv`; macOS builds and the
+  installers rely on your system `uv` or Python 3.10+.
 
 ## First run
 
@@ -61,7 +63,8 @@ install's account, credentials or python path.
 
 ## Using it
 
-- **Audio** → voice note (ffmpeg transcodes to 48 kHz mono Opus).
+- **Audio** → voice note (ffmpeg transcodes to 48 kHz mono Opus; valid Opus
+  `.ogg`/`.oga`/`.opus` files pass through untouched).
 - **Video** → round video note (square-cropped 480×480, H.264 baseline + AAC,
   trimmed to 59 s).
 - **Anything else** → a document.
@@ -71,8 +74,8 @@ install's account, credentials or python path.
 - The window is frameless: the printed title strip is the drag handle, the drawn
   `–` / `×` minimise and close it, and its edges and corners resize it. The card
   fills the window, so widening it widens the ledger columns too.
-- `⚙ → Theme`: `gruvbox-dark` (default), `gruvbox-light`, `paper`, `slate`, and
-  `system` (follows the OS light/dark preference).
+- `api & runtime → Theme`: `gruvbox-dark` (default), `gruvbox-light`, `paper`,
+  `slate`, and `system` (follows the OS light/dark preference).
 - The ledger at the bottom prints one line per send with its destination:
   `voice · #id`, `circle · #id`, `document · #id`, or the failure reason, plus
   a `retry failed` link that re-queues only what failed, for the original
@@ -83,18 +86,23 @@ install's account, credentials or python path.
 ```
 VoiceDrop/
   voice-drop[.exe]
-  uv[.exe]              (ships with the archives; builds the runtime)
-  ffmpeg[.exe]          (optional: bundled ffmpeg instead of PATH)
-  data/config.json      (created on first run)
+  uv[.exe]                   (ships with Windows/Linux archives; builds runtime)
+  ffmpeg[.exe]               (optional: bundled ffmpeg next to app or in bin/)
+  data/config.json           (created on first run)
   data/accounts/*.session
   data/instance.lock
-  runtime/python/       (auto-created venv with telethon)
+  runtime/python/            (auto-created venv with telethon)
+  runtime/tg_send-<hash>.py  (extracted embedded sender script)
 ```
 
-Copy the folder to another machine and it keeps working. When the folder is not
-writable — macOS `.app` in `/Applications`, Linux AppImage mount — `data/` and
-`runtime/` fall back to the per-user data directory (`%APPDATA%\VoiceDrop`,
-`~/Library/Application Support/VoiceDrop`, `$XDG_DATA_HOME/voicedrop`).
+Copy a portable folder to another path or machine and your `data/config.json`
+and `data/accounts/*.session` travel with it (`runtime/python/` is automatically
+re-provisioned if the moved venv path is no longer valid). Installed bundles —
+macOS `.app`, Windows standard install directories (`Program Files`,
+`%LOCALAPPDATA%\Programs`), or read-only mounts such as a Linux AppImage — store
+`data/` and `runtime/` in the per-user data directory (`%APPDATA%\VoiceDrop`,
+`~/Library/Application Support/VoiceDrop`, `$XDG_DATA_HOME/voicedrop`) unless a
+portable marker is present.
 
 ## Build
 
@@ -111,8 +119,8 @@ cargo build --release    # plain binary in target/release
 ## How it works
 
 ```
-voice-drop ──▶ <tmp>/voicedrop/tg_send.py        (embedded copy of tg_send.py)
-           └─▶ <app>/runtime/python/… python tg_send.py --session … --chat …
+voice-drop ──▶ <base>/runtime/tg_send-<hash>.py  (embedded copy of tg_send.py)
+           └─▶ <base>/runtime/python/… python tg_send-<hash>.py --session … --chat …
 ```
 
 `tg_send.py` drives Telethon: audio is transcoded through ffmpeg to 48 kHz mono

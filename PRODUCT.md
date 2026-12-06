@@ -32,13 +32,14 @@ a voice note, video a round note, everything else a document.
 
 ## Operating Context
 
-Windows desktop; the window sits on top of other work while the user drags files
-out of Explorer. Files come from downloads, screen recordings, voice memos and
-messengers. Sending happens often and in short bursts, sometimes several files in
-a row. The app is a portable folder: no installer, no background service, no
-account beyond the Telegram login the user performs in-app. Failures (no ffmpeg,
-not logged in, blocked recipient, Telegram rate limit) are common enough to be
-part of the normal screen, not an exception path.
+Desktop (Windows, macOS, Linux); a compact window sits alongside other work
+while the user drags files out of the file manager. Files come from downloads,
+screen recordings, voice memos and messengers. Sending happens often and in
+short bursts, sometimes several files in a row. The app ships as both OS
+installers and a portable folder: no background service, no account beyond the
+Telegram login the user performs in-app. Failures (no ffmpeg, not logged in,
+blocked recipient, Telegram rate limit) are common enough to be part of the
+normal screen, not an exception path.
 
 ## Capabilities and Constraints
 
@@ -48,8 +49,8 @@ part of the normal screen, not an exception path.
   switch and remove accounts, choose a recipient from recent chats, refresh that
   list, send one or many files, retry failed rows, edit api_id/api_hash, read
   per-file status and errors.
-- Window is small and always-on-top; 340×260 is the minimum, it ships around
-  480×460.
+- Window is compact (`alwaysOnTop: false`); 340×260 is the minimum, default size
+  is 480×420.
 - No bundler, no framework, no external fonts or network assets: the front end
   is plain files served from the app bundle, CSP `script-src 'self'`.
 - Copy in the product is English today; interface strings are short labels.

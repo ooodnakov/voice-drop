@@ -4,17 +4,174 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.8)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 # One release run at a time per tag; a second build would race the draft.
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      release_id: ${{ steps.draft.outputs.release_id }}
+    steps:
+      - name: Resolve and validate release tag
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            if [ "$REF_TYPE" != "tag" ]; then
+              echo "::error::Expected a tag ref, got ref_type=$REF_TYPE ($REF_NAME)"
+              exit 1
+            fi
+            TAG="$REF_NAME"
+          fi
+
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag '$TAG' (expected vX.Y.Z or vX.Y.Z-prerelease)"
+            exit 1
+          fi
+
+          IS_PRERELEASE="false"
+          if [[ "$TAG" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.meta.outputs.tag }}
+
+      - name: Verify release tag matches manifest versions
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"]
+          expected = tag.removeprefix("v")
+          cargo = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+          pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))["version"]
+          tauri = json.loads(Path("tauri.conf.json").read_text(encoding="utf-8"))["version"]
+
+          mismatches = [
+              f"{name}={ver}"
+              for name, ver in (
+                  ("Cargo.toml", cargo),
+                  ("package.json", pkg),
+                  ("tauri.conf.json", tauri),
+              )
+              if ver != expected
+          ]
+          if mismatches:
+              sys.exit(
+                  f"Tag {tag} (expected {expected}) does not match manifests: {', '.join(mismatches)}"
+              )
+          print(f"Verified tag {tag} matches Cargo.toml, package.json, and tauri.conf.json ({expected})")
+          PY
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run Python unit tests and JS syntax check
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s tests -v
+          node --check ui/app.js
+
+      - name: Create or reuse draft GitHub release
+        id: draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          RELEASE_ID=$(
+            gh api --paginate "repos/$REPO/releases" \
+              | jq -sr --arg tag "$RELEASE_TAG" \
+                'add | map(select(.tag_name == $tag)) | (map(select(.draft)) + .) | .[0].id // empty'
+          )
+
+          if [ -z "$RELEASE_ID" ]; then
+            RELEASE_BODY=$(cat <<'EOF'
+          Portable Telegram sender: drop a file, it lands as a voice note, a round
+          video or a document. Log in with your own account inside the app.
+
+          **Targets** — Windows `msi` + `setup.exe`, macOS `dmg` (universal), Linux
+          `deb` + `AppImage`, plus a flat binary archive for each OS.
+
+          **Requirements**
+          - `ffmpeg` — only for conversion: video and non-Opus audio. Opus voice
+            files and documents send without it. On Linux the `.deb` pulls it in;
+            elsewhere install it (`brew install ffmpeg`, `winget install ffmpeg`)
+            or drop the binary next to the app.
+          - Python 3.10+ **or** `uv`. The runtime is provisioned on first launch
+            (`uv venv` + `uv pip install telethon`, or `python -m venv` + pip).
+            The Windows zip and the Linux tarball already ship `uv`; macOS uses
+            your system `uv` or Python 3.10+.
+
+          **Notes**
+          - macOS and Windows builds are unsigned. macOS: right-click → Open the
+            first time, or `xattr -dr com.apple.quarantine /Applications/VoiceDrop.app`.
+          - Sessions and config stay on the machine (`data/` next to the app for
+            portable folders, or the per-user data dir for installed bundles).
+          - `voice-drop --doctor` prints where python/ffmpeg/uv were found.
+          EOF
+            )
+
+            RELEASE_ID=$(
+              jq -n \
+                --arg tag "$RELEASE_TAG" \
+                --arg name "VoiceDrop $RELEASE_TAG" \
+                --arg body "$RELEASE_BODY" \
+                --argjson prerelease "$IS_PRERELEASE" \
+                '{tag_name: $tag, name: $name, body: $body, draft: true, prerelease: $prerelease}' \
+                | gh api --method POST "repos/$REPO/releases" --input - --jq '.id'
+            )
+          fi
+
+          if [[ ! "$RELEASE_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Failed to obtain numeric release ID (got '$RELEASE_ID')"
+            exit 1
+          fi
+
+          echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
@@ -37,16 +194,20 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust-targets }}
 
       - uses: astral-sh/setup-uv@v5
+        if: matrix.platform != 'macos-latest'
         with:
           enable-cache: false
 
@@ -60,70 +221,85 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - run: cargo test --locked
 
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "VoiceDrop ${{ github.ref_name }}"
-          releaseBody: |
-            Portable Telegram sender: drop a file, it lands as a voice note, a round
-            video or a document. Log in with your own account inside the app.
-
-            **Targets** — Windows `msi` + `setup.exe`, macOS `dmg` (universal), Linux
-            `deb` + `AppImage`, plus a flat binary archive for each OS.
-
-            **Requirements**
-            - `ffmpeg` — only for conversion: video and non-Opus audio. Opus voice
-              files and documents send without it. On Linux the `.deb` pulls it in;
-              elsewhere install it (`brew install ffmpeg`, `winget install ffmpeg`)
-              or drop the binary next to the app.
-            - Python 3.10+ **or** `uv`. The runtime is provisioned on first launch
-              (`uv venv` + `uv pip install telethon`, or `python -m venv` + pip).
-              The Windows zip and the Linux tarball already ship `uv`.
-
-            **Notes**
-            - macOS and Windows builds are unsigned. macOS: right-click → Open the
-              first time, or `xattr -dr com.apple.quarantine /Applications/VoiceDrop.app`.
-            - Sessions and config stay on the machine (`data/` next to the app when
-              that folder is writable, otherwise the per-user data dir).
-            - `voice-drop --doctor` prints where python/ffmpeg/uv were found.
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          tagName: ${{ needs.prepare.outputs.tag }}
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           args: ${{ matrix.args }}
 
       - name: Pack binary archive (macOS / Linux)
         if: matrix.platform != 'windows-latest'
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          BINARY_PATH: ${{ matrix.binary }}
+          ARCHIVE_NAME: ${{ matrix.archive }}
         run: |
-          mkdir -p package
-          cp "${{ matrix.binary }}" package/voice-drop
+          set -euo pipefail
+          rm -rf package
+          mkdir -p package/docs
+          cp "$BINARY_PATH" package/voice-drop
           chmod +x package/voice-drop
-          cp README.md package/
-          if command -v uv >/dev/null 2>&1; then cp "$(command -v uv)" package/uv; fi
-          tar -czf "${{ matrix.archive }}" -C package .
+          cp README.md README.ru.md package/
+          cp docs/API-KEYS.md docs/API-KEYS.ru.md package/docs/
+          if [ "$PLATFORM" = "ubuntu-22.04" ] && command -v uv >/dev/null 2>&1; then
+            cp "$(command -v uv)" package/uv
+          fi
+          tar -czf "$ARCHIVE_NAME" -C package .
 
       - name: Pack binary archive (Windows)
         if: matrix.platform == 'windows-latest'
         shell: pwsh
+        env:
+          BINARY_PATH: ${{ matrix.binary }}
+          ARCHIVE_NAME: ${{ matrix.archive }}
         run: |
-          New-Item -ItemType Directory -Force -Path package | Out-Null
-          Copy-Item "${{ matrix.binary }}" package\voice-drop.exe
-          Copy-Item README.md package\
-          if (Get-Command uv -ErrorAction SilentlyContinue) { Copy-Item (Get-Command uv).Source package\uv.exe }
-          Compress-Archive -Path package\* -DestinationPath "${{ matrix.archive }}"
+          $ErrorActionPreference = 'Stop'
+          if (Test-Path package) { Remove-Item -Recurse -Force package }
+          New-Item -ItemType Directory -Force -Path package\docs | Out-Null
+          Copy-Item $env:BINARY_PATH package\voice-drop.exe
+          Copy-Item README.md, README.ru.md package\
+          Copy-Item docs\API-KEYS.md, docs\API-KEYS.ru.md package\docs\
+          if (Get-Command uv -ErrorAction SilentlyContinue) {
+            Copy-Item (Get-Command uv).Source package\uv.exe
+          }
+          Compress-Archive -Force -Path package\* -DestinationPath $env:ARCHIVE_NAME
 
       - name: Upload archive to the release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" "${{ matrix.archive }}" --clobber
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          ARCHIVE_NAME: ${{ matrix.archive }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$RELEASE_TAG" "$ARCHIVE_NAME" -R "$REPO" --clobber
 
   publish:
-    needs: build
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     steps:
       - name: Publish the draft release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ github.ref_name }}" -R "${{ github.repository }}" --draft=false --latest
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          MAKE_LATEST="true"
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            MAKE_LATEST="false"
+          fi
+          jq -n \
+            --arg make_latest "$MAKE_LATEST" \
+            --argjson prerelease "$IS_PRERELEASE" \
+            '{draft: false, prerelease: $prerelease, make_latest: $make_latest}' \
+            | gh api --method PATCH "repos/$REPO/releases/$RELEASE_ID" --input - >/dev/null

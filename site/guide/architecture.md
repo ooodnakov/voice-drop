@@ -3,12 +3,12 @@
 ## How VoiceDrop works
 
 ```text
-voice-drop ──▶ <tmp>/voicedrop/tg_send.py        (embedded copy of tg_send.py)
-           └─▶ <app>/runtime/python/… python tg_send.py --session … --chat …
+voice-drop ──▶ <base>/runtime/tg_send-<hash>.py  (embedded copy of tg_send.py)
+           └─▶ <base>/runtime/python/… python tg_send-<hash>.py --session … --chat …
 ```
 
 1. **Desktop UI (`ui/`)**: Tauri 2 window rendering vanilla HTML, CSS, and JavaScript with no bundler, no external network fonts, and `script-src 'self'` CSP.
-2. **Rust layer (`src/main.rs`)**: Manages configuration, portable/fallback paths, `runtime/python` provisioning (`uv` or `python -m venv`), single-instance locking (`data/instance.lock`), and embeds `tg_send.py` via `include_str!`. On invocation it writes `tg_send.py` to `<tmp>/voicedrop/tg_send.py` and spawns the managed Python interpreter.
+2. **Rust layer (`src/main.rs`)**: Manages configuration, portable/fallback paths, `runtime/python` provisioning (`uv` or `python -m venv`), single-instance locking (`data/instance.lock`), and embeds `tg_send.py` via `include_str!`. On invocation it atomically writes a content-hashed copy to `<base>/runtime/tg_send-<hash>.py` inside the private runtime directory and spawns the managed Python interpreter.
 3. **Sender backend (`tg_send.py`)**: Drives Telethon and `ffmpeg`:
    - Audio is transcoded to 48 kHz mono Opus (`-application voip`) and uploaded with `voice_note=True` (already-Opus `.ogg`/`.oga`/`.opus` files pass through without re-encoding).
    - Video is center-cropped to `480×480`, encoded as H.264 baseline + AAC, trimmed to 59 s, and uploaded with `video_note=True`.
@@ -64,4 +64,4 @@ python tg_send.py --session <path> --api-id N --api-hash H --login-send-code +38
 | `VOICEDROP_2FA` | Telegram 2FA password for `--login-2fa` | — |
 | `VOICEDROP_UPLOAD_TIMEOUT` | Upload timeout in seconds (`0` disables) | `900` |
 | `VOICEDROP_LOCK_TIMEOUT` | Session file lock wait timeout in seconds | `90` |
-| `VOICEDROP_SEND_TIMEOUT` | Overall process timeout enforced by the Rust wrapper | — |
+| `VOICEDROP_SEND_TIMEOUT` | Overall process timeout enforced by the Rust wrapper (`0` disables) | `1800` |

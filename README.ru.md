@@ -31,9 +31,9 @@ VoiceDrop работает через **твои собственные** клю
 | macOS | `…universal.dmg`, `VoiceDrop-macos-universal.tar.gz` |
 | Linux | `…amd64.deb`, `…amd64.AppImage`, `VoiceDrop-linux-x64.tar.gz` |
 
-Архивы — это плоские папки с бинарями (`voice-drop` + `uv` + `README.md`):
-распаковал куда угодно и запустил. Сборки не подписаны: на macOS первый раз
-открывай через правый клик → **Open** (или
+Архивы — это плоские папки с бинарями (`voice-drop`, документация, а в сборках
+для Windows и Linux ещё и `uv`): распаковал куда угодно и запустил. Сборки не
+подписаны: на macOS первый раз открывай через правый клик → **Open** (или
 `xattr -dr com.apple.quarantine /Applications/VoiceDrop.app`), на Windows будет
 предупреждение SmartScreen.
 
@@ -41,10 +41,12 @@ VoiceDrop работает через **твои собственные** клю
 
 - `ffmpeg` — только для конвертации: не-Opus аудио и видео. Opus и обычные
   документы уходят без него. В `.deb` он притягивается зависимостью;
-  в остальных случаях поставь в систему или положи бинарь в `bin/`.
+  в остальных случаях поставь в систему (`PATH`) или положи бинарь рядом с
+  приложением (либо в `bin/`).
 - Python 3.10+ **или** `uv` — при первом запуске создаётся `runtime/python`
   (`uv venv` + `uv pip install telethon`, либо `python -m venv` + pip). В
-  архивах `uv` уже лежит, установщики используют системный `uv`/python.
+  архивах для Windows (`.zip`) и Linux (`.tar.gz`) `uv` уже лежит; сборки для
+  macOS и установщики используют системный `uv` или Python 3.10+.
 
 ## Первый запуск
 
@@ -63,7 +65,7 @@ VoiceDrop работает через **твои собственные** клю
 ## Как пользоваться
 
 - **Аудио** → голосовое (ffmpeg перекодирует в Opus 48 кГц, моно; готовый
-  Opus отправляется как есть).
+  Opus в `.ogg`/`.oga`/`.opus` отправляется как есть).
 - **Видео** → кружочек (кроп в квадрат 480×480, H.264 baseline + AAC, до 59 с).
 - **Всё остальное** → документ.
 - Правило фиксированное — аудио всегда голосовым, видео всегда кружком,
@@ -73,8 +75,8 @@ VoiceDrop работает через **твои собственные** клю
   нарисованные `–` / `×` сворачивают и закрывают, а края и углы тянут размер.
   Карточка занимает всё окно, поэтому при расширении расширяются и колонки
   журнала.
-- `⚙ → Theme`: `gruvbox-dark` (по умолчанию), `gruvbox-light`, `paper`, `slate`
-  и `system` (следует за светлой/тёмной темой ОС).
+- `api & runtime → Theme`: `gruvbox-dark` (по умолчанию), `gruvbox-light`,
+  `paper`, `slate` и `system` (следует за светлой/тёмной темой ОС).
 - Журнал внизу печатает строку на каждую отправку с получателем:
   `voice · #id`, `circle · #id`, `document · #id` или причину ошибки, плюс
   ссылку `retry failed` — она ставит в очередь только неудачные файлы для их
@@ -85,18 +87,24 @@ VoiceDrop работает через **твои собственные** клю
 ```
 VoiceDrop/
   voice-drop[.exe]
-  uv[.exe]              (едет в архивах; собирает runtime)
-  ffmpeg[.exe]          (опционально: ffmpeg рядом вместо PATH)
-  data/config.json      (создаётся при первом запуске)
+  uv[.exe]                   (едет в архивах Windows/Linux; собирает runtime)
+  ffmpeg[.exe]               (опционально: ffmpeg рядом с приложением или в bin/)
+  data/config.json           (создаётся при первом запуске)
   data/accounts/*.session
   data/instance.lock
-  runtime/python/       (venv с telethon, создаётся сам)
+  runtime/python/            (venv с telethon, создаётся сам)
+  runtime/tg_send-<hash>.py  (распакованная встроенная копия скрипта)
 ```
 
-Скопировал папку на другую машину — всё продолжает работать. Если папка
-недоступна для записи — macOS `.app` в `/Applications`, AppImage-моунт — `data/`
-и `runtime/` уезжают в пользовательскую папку данных (`%APPDATA%\VoiceDrop`,
-`~/Library/Application Support/VoiceDrop`, `$XDG_DATA_HOME/voicedrop`).
+При переносе portable-папки в другой путь или на другую машину
+`data/config.json` и `data/accounts/*.session` переезжают вместе с ней
+(`runtime/python/` пересоздаётся автоматически, если прежний путь venv стал
+недействительным). Установленные пакеты — macOS `.app`, стандартные каталоги
+установки Windows (`Program Files`, `%LOCALAPPDATA%\Programs`) и каталоги только
+для чтения вроде смонтированного Linux AppImage — хранят `data/` и `runtime/` в
+пользовательской папке данных (`%APPDATA%\VoiceDrop`,
+`~/Library/Application Support/VoiceDrop`, `$XDG_DATA_HOME/voicedrop`), если
+рядом нет явного portable-маркера.
 
 ## Сборка
 
@@ -113,8 +121,8 @@ macOS `dmg` (universal), Linux `deb`+`AppImage` и архивы бинарей; 
 ## Как это устроено
 
 ```
-voice-drop ──▶ <tmp>/voicedrop/tg_send.py        (встроенная копия tg_send.py)
-           └─▶ <app>/runtime/python/… python tg_send.py --session … --chat …
+voice-drop ──▶ <base>/runtime/tg_send-<hash>.py  (встроенная копия tg_send.py)
+           └─▶ <base>/runtime/python/… python tg_send-<hash>.py --session … --chat …
 ```
 
 `tg_send.py` работает через Telethon: аудио перекодируется ffmpeg в Opus 48 кГц

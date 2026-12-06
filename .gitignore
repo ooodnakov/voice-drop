@@ -7,10 +7,16 @@
 /dist
 /data
 /runtime
+/package
+VoiceDrop-*.zip
+VoiceDrop-*.tar.gz
 
 # telegram sessions
 *.session
 *.session-journal
+*.session.lock
+*.session-wal
+*.session-shm
 
 # local env / editor
 .env
@@ -28,9 +34,11 @@ run_err.txt
 run_out.txt
 *.log
 
-# python bytecode
+# python bytecode & local test/env dirs
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
 
 # docs site build
 /site/node_modules

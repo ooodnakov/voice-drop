@@ -21,14 +21,16 @@ hero:
 
 features:
   - title: Фиксированное правило отправки
-    details: Аудио перекодируется в Opus 48 кГц моно и уходит голосовым (готовый Opus в OGG/OGA отправляется как есть), видео — квадратным кружочком 480x480 до 59 с, всё остальное — документом.
+    details: Аудио перекодируется в Opus 48 кГц моно и уходит голосовым (готовый Opus в .ogg/.oga/.opus отправляется как есть), видео — квадратным кружочком 480x480 до 59 с, всё остальное — документом.
   - title: Portable-папка
-    details: Бинарь, data/config.json, data/accounts/*.session и runtime/python хранятся в одной папке — переносится на другую машину копированием или уходит в пользовательский каталог при запрете записи.
+    details: Бинарь, data/config.json, data/accounts/*.session и runtime/python хранятся в одной папке — переносится на другую машину копированием, а установленные пакеты и каталоги только для чтения используют пользовательскую папку данных.
   - title: Свои ключи Telegram
     details: В сборке нет встроенных ключей. При первом запуске вставляешь свои api_id и api_hash и входишь напрямую через Telethon.
   - title: Поиск чатов и журнал
     details: При броске запоминаются аккаунт и получатель, внизу пишется результат (voice · #id, circle · #id, document · #id или ошибка), а retry failed ставит в очередь только сбои.
 ---
+
+<div class="vd-home-table">
 
 ## Артефакты релизов
 
@@ -39,3 +41,5 @@ features:
 | Windows | `…x64_en-US.msi`, `…x64-setup.exe` (NSIS) | `VoiceDrop-windows-x64.zip` |
 | macOS | `…universal.dmg` | `VoiceDrop-macos-universal.tar.gz` |
 | Linux | `…amd64.deb`, `…amd64.AppImage` | `VoiceDrop-linux-x64.tar.gz` |
+
+</div>

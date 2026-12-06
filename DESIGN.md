@@ -139,8 +139,8 @@ VoiceDrop is a working window that behaves like one printed consignment label:
 destination at the top, a fill field in the body, and a perforated tracking
 ledger at the bottom edge. The world is thermal-label printing on a matte bench —
 paper stock, thermal ink, hairline rules, crop marks and a single courier signal.
-Expression never competes with the task: every control is a standard select,
-checkbox, button or input, dressed in the label's paper and ink.
+Expression never competes with the task: every control is a plain button, input,
+or custom searchable listbox, dressed in the label's paper and ink.
 
 The signature moment is printing: a drop stamps a tracking line into the ledger
 and the row arrives with a short clip-path sweep.
@@ -179,16 +179,16 @@ mono at 1.5 line height. No font is loaded from the network.
 
 ## Layout
 
-One sheet, 10px of bench around it, max-width 640px. Vertical order: title strip
-(drag handle + window controls), sender row, recipient block, fill field,
-perforated tracking ledger, footer action.
+One fluid sheet (`max-width: none`) with 10px of bench around it. Vertical
+order: title strip (drag handle + window controls), sender row, recipient block,
+fill field, perforated tracking ledger, footer action.
 
 Height is shared, not fixed: the fill field is `flex: 2` capped at 340px, the
 ledger takes the remainder and scrolls. Below 400px window height the layout
 switches to a compact mode — tighter paddings, the file-type line hidden, ledger
-capped at a single readable line and its scrollbar removed. Above 700px width the
-sheet widens to 640px and type/paddings scale once (recipient 24px, rows 12px).
-Minimum window 340×260; nothing clips at any size.
+capped at a single readable line and its scrollbar removed. Above 700px width
+the fluid sheet keeps filling the window while type and paddings scale once
+(recipient 24px, rows 12px). Minimum window 340×260; nothing clips at any size.
 
 ## Elevation & Depth
 
@@ -207,8 +207,10 @@ carries four corner crop marks. No pills, no squircles, no coloured side bars.
 
 - **Chip** (23×23): account add/remove and recipient refresh; drawn 12px SVG
   strokes, hover turns the border and glyph to signal.
-- **Select**: native element, `appearance: none`, custom 4px caret; the recipient
-  select is 21–24px condensed and owns the width, the sender select is 11.5px.
+- **Select**: custom searchable listbox (`enhanceSelect()`) backing a hidden
+  native `<select>`, with a custom 4px caret and keyboard navigation; the
+  recipient selector is 21–24px condensed and owns the width, the sender
+  selector is 11.5px.
 - **Row** (tracking): mono, hairline separators, name left / state right, 0.28s
   clip-path stamp on arrival, `pending` shows a sweeping 14px line.
 - **Action** (Sign in / Save): ink-filled rectangle, paper text, mono 9.5px
@@ -225,5 +227,5 @@ carries four corner crop marks. No pills, no squircles, no coloured side bars.
 - Do let the ledger be blank: the empty state reads `no entries yet`.
 - Don't add gradients, glass, pills, or emoji/Unicode glyphs as icons.
 - Don't introduce a second accent; success and danger are state, not brand.
-- Don't let the label world dictate navigation — selects and buttons stay
-  native and predictable.
+- Don't let the label world dictate navigation — selectors and buttons stay
+  keyboard-accessible and predictable.
