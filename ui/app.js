@@ -5,6 +5,8 @@ const tauriEvent = window.__TAURI__.event;
 const tauriWebview = window.__TAURI__.webview;
 const tauriWindow = window.__TAURI__.window;
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 const AUDIO_EXT = new Set([
   "3gp", "aac", "aif", "aiff", "amr", "caf", "flac", "m4a", "m4b", "mp3", "oga", "ogg", "opus", "wav", "wma",
 ]);
@@ -15,6 +17,7 @@ const VIDEO_EXT = new Set([
 
 const MAX_ROWS = 100;
 const DEDUPE_MS = 500;
+const REMOVE_CONFIRM_MS = 3200;
 
 const el = (id) => document.getElementById(id);
 
@@ -26,14 +29,21 @@ const removeAccountBtn = el("removeAccount");
 const chatSelect = el("chat");
 const refreshBtn = el("refresh");
 const zoneEl = el("zone");
+const dropTitleEl = el("dropTitle");
+const dropTargetEl = el("dropTarget");
 const pickBtn = el("pick");
 const winMinBtn = el("winMin");
 const winCloseBtn = el("winClose");
 const statusEl = el("status");
+const ledgerCountEl = el("ledgerCount");
 const ledgerHintEl = el("ledgerHint");
 const retryFailedBtn = el("retryFailed");
+const runtimeStatusBtn = el("runtimeStatus");
+const runtimeLabelEl = el("runtimeLabel");
 
 const loginEl = el("login");
+const loginStepLabelEl = el("loginStepLabel");
+const loginCloseBtn = el("loginClose");
 const loginErrorEl = el("loginError");
 const phoneInput = el("phone");
 const codeInput = el("code");
@@ -55,14 +65,22 @@ const runtimeInfoEl = el("runtimeInfo");
 const checkBtn = el("check");
 const checksEl = el("checks");
 const themesEl = el("themes");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
 const THEMES = [
-  { id: "system", label: "System" },
-  { id: "gruvbox-dark", label: "Gruvbox dark" },
-  { id: "gruvbox-light", label: "Gruvbox light" },
-  { id: "paper", label: "Paper" },
-  { id: "slate", label: "Slate" },
+  { id: "system", label: "System", swatch: "linear-gradient(135deg, #15181C 50%, #F9F8F5 50%)" },
+  { id: "gruvbox-dark", label: "Studio Dark", swatch: "linear-gradient(135deg, #15181C 58%, #E8643C 58%)" },
+  { id: "gruvbox-light", label: "Studio Light", swatch: "linear-gradient(135deg, #F9F8F5 58%, #C2431E 58%)" },
+  { id: "paper", label: "Paper", swatch: "linear-gradient(135deg, #F5F2EB 58%, #B9351F 58%)" },
+  { id: "slate", label: "Graphite", swatch: "linear-gradient(135deg, #1B212C 58%, #5CC4DF 58%)" },
 ];
+
+const THEME_CANVAS_COLORS = {
+  "gruvbox-dark": "#0D0F12",
+  "gruvbox-light": "#E6E3DC",
+  paper: "#17191D",
+  slate: "#13171E",
+};
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -83,6 +101,9 @@ let setAccountSeq = 0;
 let pendingAccountPromise = null;
 let accountCombobox = null;
 let chatCombobox = null;
+let removeConfirmTimer = 0;
+let removeConfirmKey = "";
+let isDragHot = false;
 const comboboxes = [];
 
 let queue = [];
@@ -91,6 +112,48 @@ let activeBatch = null;
 let activeByPath = null;
 let failedRows = [];
 let lastDrop = { key: "", at: 0 };
+
+/* ---------- SVG helpers (strict DOM API, zero innerHTML) ---------- */
+
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+
+function makeIcon(kind, size = 14) {
+  const svg = svgEl("svg", { viewBox: "0 0 16 16", width: size, height: size, "aria-hidden": "true" });
+  if (kind === "chevron") {
+    svg.append(svgEl("path", { d: "M4.25 6.25 8 10l3.75-3.75" }));
+  } else if (kind === "search") {
+    svg.append(svgEl("circle", { cx: "7.25", cy: "7.25", r: "4.5" }));
+    svg.append(svgEl("path", { d: "m10.75 10.75 3 3" }));
+  } else if (kind === "check") {
+    svg.append(svgEl("path", { d: "M3.25 8.5 6.5 11.75 12.75 4.75" }));
+  } else if (kind === "bookmark") {
+    svg.append(svgEl("path", { d: "M4.5 2.75h7v10.5L8 10.75l-3.5 2.5V2.75Z" }));
+  } else if (kind === "voice") {
+    svg.append(svgEl("rect", { x: "6", y: "2.25", width: "4", height: "7", rx: "2" }));
+    svg.append(svgEl("path", { d: "M3.75 7.75a4.25 4.25 0 0 0 8.5 0M8 12v2" }));
+  } else if (kind === "circle") {
+    svg.append(svgEl("circle", { cx: "8", cy: "8", r: "5.75" }));
+    svg.append(svgEl("path", { d: "M6.75 5.85 10.5 8l-3.75 2.15V5.85Z" }));
+  } else if (kind === "document") {
+    svg.append(svgEl("path", { d: "M4.25 2.5h5.25l2.75 2.75v8.25h-8V2.5Z" }));
+    svg.append(svgEl("path", { d: "M9.5 2.5v2.75h2.75" }));
+  } else if (kind === "pending") {
+    svg.append(svgEl("path", { d: "M8 2.5a5.5 5.5 0 1 1-4.76 2.75" }));
+  } else if (kind === "error") {
+    svg.append(svgEl("circle", { cx: "8", cy: "8", r: "5.75" }));
+    svg.append(svgEl("path", { d: "M8 5v3.5M8 10.9v.2" }));
+  } else if (kind === "minus") {
+    svg.append(svgEl("path", { d: "M3.5 8h9" }));
+  } else if (kind === "user") {
+    svg.append(svgEl("circle", { cx: "8", cy: "5.5", r: "2.5" }));
+    svg.append(svgEl("path", { d: "M3.25 13.25a4.75 4.75 0 0 1 9.5 0" }));
+  }
+  return svg;
+}
 
 /* ---------- small helpers ---------- */
 
@@ -121,6 +184,39 @@ function errorText(error) {
   return String(error.message || error);
 }
 
+function initialsFor(name) {
+  const clean = String(name || "")
+    .replace(/^@+/, "")
+    .replace(/\[[^\]]+\]/g, "")
+    .trim();
+  if (!clean) return "";
+  const words = clean.split(/[\s._-]+/).filter(Boolean);
+  if (words.length >= 2) {
+    return (Array.from(words[0])[0] + Array.from(words[1])[0]).toUpperCase();
+  }
+  return Array.from(clean).slice(0, 2).join("").toUpperCase();
+}
+
+function fillAvatarNode(node, rawText, value) {
+  node.textContent = "";
+  const { name } = parseOptionText(rawText);
+  const lower = String(value || "").toLowerCase();
+  const isSaved = lower === "me" || String(name || "").toLowerCase() === "saved messages";
+  if (!value) {
+    node.classList.add("is-empty");
+    node.append(makeIcon("user", 13));
+    return;
+  }
+  node.classList.remove("is-empty");
+  if (isSaved) {
+    node.append(makeIcon("bookmark", 13));
+    return;
+  }
+  const letters = initialsFor(name || value);
+  if (letters) node.textContent = letters;
+  else node.append(makeIcon("user", 13));
+}
+
 function setBanner(text, isError, owner = "") {
   if (!text) {
     bannerEl.textContent = "";
@@ -139,6 +235,32 @@ function clearBanner(owner) {
   if (!owner || bannerOwner === owner) setBanner("", false);
 }
 
+function updateRuntimePill() {
+  if (!runtimeStatusBtn || !runtimeLabelEl) return;
+  if (runtime.ok === false) {
+    runtimeStatusBtn.dataset.state = "err";
+    runtimeLabelEl.textContent = "Runtime error";
+    return;
+  }
+  if (!Number(appState.api_id) || !appState.api_hash) {
+    runtimeStatusBtn.dataset.state = "warn";
+    runtimeLabelEl.textContent = "Add API keys";
+    return;
+  }
+  if (runtime.error) {
+    runtimeStatusBtn.dataset.state = "warn";
+    runtimeLabelEl.textContent = "FFmpeg missing";
+    return;
+  }
+  if (runtime.python) {
+    runtimeStatusBtn.dataset.state = "ok";
+    runtimeLabelEl.textContent = "Ready";
+    return;
+  }
+  runtimeStatusBtn.dataset.state = "";
+  runtimeLabelEl.textContent = "Preparing…";
+}
+
 function isOverlayOpen() {
   return Boolean((settingsEl && !settingsEl.hidden) || (loginEl && !loginEl.hidden));
 }
@@ -153,7 +275,79 @@ function closeAllMenus(except) {
   }
 }
 
+function resetRemoveConfirm() {
+  if (removeConfirmTimer) {
+    clearTimeout(removeConfirmTimer);
+    removeConfirmTimer = 0;
+  }
+  removeConfirmKey = "";
+  if (!removeAccountBtn) return;
+  removeAccountBtn.classList.remove("is-confirming");
+  removeAccountBtn.textContent = "";
+  removeAccountBtn.append(makeIcon("minus", 14));
+  removeAccountBtn.title = "Remove this account";
+  removeAccountBtn.setAttribute("aria-label", "Remove this account");
+}
+
+function selectedChatDisplayName() {
+  const option = chatSelect && chatSelect.selectedOptions[0];
+  if (!option || option.disabled || !option.value) return "";
+  const { name } = parseOptionText(option.textContent);
+  return name || option.value;
+}
+
+function syncDropStageState() {
+  const sending = Boolean(activeBatch || queue.length);
+  zoneEl.classList.toggle("sending", sending);
+  if (!dropTitleEl || !dropTargetEl) return;
+
+  const recipient = selectedChatDisplayName();
+
+  if (isDragHot && !isOverlayOpen()) {
+    dropTitleEl.textContent = "Release to send";
+    if (recipient) {
+      dropTargetEl.textContent = `to ${recipient}`;
+      dropTargetEl.hidden = false;
+    } else {
+      dropTargetEl.textContent = "Pick a recipient above first";
+      dropTargetEl.hidden = false;
+    }
+    return;
+  }
+
+  if (sending) {
+    const activeCount = activeBatch
+      ? activeBatch.rows.filter((r) => r.state === "sending").length
+      : 0;
+    const anyEncoding = activeBatch
+      ? activeBatch.rows.some((r) => r.state === "sending" && (looksAudio(r.path) || looksVideo(r.path)))
+      : false;
+    dropTitleEl.textContent = anyEncoding
+      ? (activeCount > 1 ? `Converting ${activeCount} files…` : "Converting media…")
+      : (activeCount > 1 ? `Sending ${activeCount} files…` : "Sending to Telegram…");
+    const batchTarget = activeBatch ? activeBatch.chat : recipient;
+    if (batchTarget) {
+      dropTargetEl.textContent = `to ${batchTarget}`;
+      dropTargetEl.hidden = false;
+    } else {
+      dropTargetEl.hidden = true;
+    }
+    return;
+  }
+
+  dropTitleEl.textContent = "Drop files to send";
+  dropTargetEl.textContent = "";
+  dropTargetEl.hidden = true;
+}
+
 /* ---------- status rows ---------- */
+
+function updateLedgerCount() {
+  if (!ledgerCountEl) return;
+  const count = statusEl.children.length;
+  ledgerCountEl.hidden = count === 0;
+  ledgerCountEl.textContent = count > 0 ? String(count) : "";
+}
 
 function trimRows() {
   let pruned = false;
@@ -164,12 +358,24 @@ function trimRows() {
     failedRows = failedRows.filter((item) => item.row !== removed);
     if (failedRows.length !== before) pruned = true;
   }
+  updateLedgerCount();
   if (pruned) renderRetry();
 }
 
-function buildRow(text, tag, cls, dest) {
+function setRowIcon(iconWrap, kind) {
+  iconWrap.textContent = "";
+  iconWrap.append(makeIcon(kind, 14));
+}
+
+function buildRow(text, tag, cls, dest, iconKind) {
   const row = document.createElement("div");
-  row.className = `row ${cls || "pending"}`;
+  const stateCls = cls || "pending";
+  row.className = `row ${stateCls}`;
+
+  const iconWrap = document.createElement("span");
+  iconWrap.className = "row-icon";
+  iconWrap.setAttribute("aria-hidden", "true");
+  setRowIcon(iconWrap, iconKind || (stateCls === "error" ? "error" : stateCls === "ok" ? "check" : "pending"));
 
   const name = document.createElement("div");
   name.className = "name";
@@ -186,13 +392,14 @@ function buildRow(text, tag, cls, dest) {
   label.className = "tag";
   label.textContent = tag;
 
-  row.append(name, target, label);
+  row.append(iconWrap, name, target, label);
   statusEl.append(row);
   trimRows();
 
-  if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "nearest" });
+  statusEl.scrollTop = statusEl.scrollHeight;
   return {
     row,
+    icon: iconWrap,
     tag: label,
     path: "",
     base: "",
@@ -202,14 +409,20 @@ function buildRow(text, tag, cls, dest) {
   };
 }
 
-function addRow(text, tag, cls, dest) {
-  return buildRow(text, tag, cls, dest);
+function addRow(text, tag, cls, dest, iconKind) {
+  return buildRow(text, tag, cls, dest, iconKind);
 }
 
-function setRow(item, cls, text, title) {
+function setRow(item, cls, text, title, iconKind) {
   item.row.className = `row ${cls}`;
   item.tag.textContent = text;
   item.tag.title = title || text;
+  if (item.icon) {
+    setRowIcon(item.icon, iconKind || (cls === "error" ? "error" : cls === "ok" ? "check" : "pending"));
+  }
+  if (item.row === statusEl.lastElementChild) {
+    statusEl.scrollTop = statusEl.scrollHeight;
+  }
 }
 
 function refreshHint() {
@@ -223,14 +436,15 @@ function refreshHint() {
       else if (item.state === "queued") queued += 1;
     }
   }
+  syncDropStageState();
   if (!queued && !sending) {
-    ledgerHintEl.textContent = "stamped on send";
+    ledgerHintEl.textContent = "Ready";
     return;
   }
   const parts = [];
-  if (queued) parts.push(`${queued} queued`);
   if (sending) parts.push(`${sending} sending`);
-  ledgerHintEl.textContent = parts.join(" \u00b7 ");
+  if (queued) parts.push(`${queued} queued`);
+  ledgerHintEl.textContent = parts.join(" · ");
 }
 
 /* ---------- accounts ---------- */
@@ -258,13 +472,14 @@ function destinationText(account, chat) {
 }
 
 function renderAccounts() {
+  resetRemoveConfirm();
   const list = accounts();
   accountSelect.textContent = "";
 
   if (!list.length) {
     const option = document.createElement("option");
     option.value = "";
-    option.textContent = "— not logged in —";
+    option.textContent = "Not signed in";
     option.disabled = true;
     option.selected = true;
     accountSelect.append(option);
@@ -297,22 +512,24 @@ function renderPlaceholder(text) {
   chatSelect.textContent = "";
   const option = document.createElement("option");
   option.value = "";
-  option.textContent = text || "— no recipients —";
+  option.textContent = text || "No recipients yet";
   option.disabled = true;
   option.selected = true;
   chatSelect.append(option);
   if (chatCombobox) chatCombobox.syncLabel();
+  syncDropStageState();
 }
 
 function renderSavedTarget(value) {
   chatSelect.textContent = "";
   const option = document.createElement("option");
   option.value = value;
-  option.textContent = `${value} (saved)`;
+  option.textContent = `${value} · saved`;
   option.selected = true;
   chatSelect.append(option);
   chatSelect.value = value;
   if (chatCombobox) chatCombobox.syncLabel();
+  syncDropStageState();
 }
 
 function syncChatSelect(value) {
@@ -322,6 +539,7 @@ function syncChatSelect(value) {
       option.selected = true;
       chatSelect.value = value;
       if (chatCombobox) chatCombobox.syncLabel();
+      syncDropStageState();
       return;
     }
     renderSavedTarget(value);
@@ -333,6 +551,7 @@ function syncChatSelect(value) {
     placeholder.selected = true;
     chatSelect.value = "";
     if (chatCombobox) chatCombobox.syncLabel();
+    syncDropStageState();
     return;
   }
 
@@ -340,12 +559,13 @@ function syncChatSelect(value) {
   if (hasUsable) {
     const option = document.createElement("option");
     option.value = "";
-    option.textContent = "— pick a recipient —";
+    option.textContent = "Select a recipient…";
     option.disabled = true;
     option.selected = true;
     chatSelect.prepend(option);
     chatSelect.value = "";
     if (chatCombobox) chatCombobox.syncLabel();
+    syncDropStageState();
     return;
   }
 
@@ -368,7 +588,7 @@ function renderTargets(targets, selected) {
   if (!selected) {
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = "— pick a recipient —";
+    placeholder.textContent = "Select a recipient…";
     placeholder.disabled = true;
     placeholder.selected = true;
     chatSelect.append(placeholder);
@@ -377,12 +597,13 @@ function renderTargets(targets, selected) {
   for (const target of list) {
     const option = document.createElement("option");
     option.value = target.value;
-    option.textContent = target.saved ? `${target.value} (saved)` : optionLabel(target);
+    option.textContent = target.saved ? `${target.value} · saved` : optionLabel(target);
     chatSelect.append(option);
   }
 
   if (selected) chatSelect.value = selected;
   if (chatCombobox) chatCombobox.syncLabel();
+  syncDropStageState();
 }
 
 async function loadTargets() {
@@ -391,9 +612,11 @@ async function loadTargets() {
   if (!acct) {
     renderPlaceholder();
     refreshBtn.disabled = false;
+    refreshBtn.classList.remove("is-loading");
     return;
   }
   refreshBtn.disabled = true;
+  refreshBtn.classList.add("is-loading");
   try {
     const result = await invoke("list_targets");
     if (req !== targetsReqId || appState.account !== acct) return;
@@ -412,9 +635,12 @@ async function loadTargets() {
       const hasUsable = [...chatSelect.options].some((item) => !item.disabled && item.value !== "");
       if (!hasUsable) renderPlaceholder();
     }
-    addRow("recipients", errorText(error), "error");
+    addRow("Recipients", errorText(error), "error");
   } finally {
-    if (req === targetsReqId) refreshBtn.disabled = false;
+    if (req === targetsReqId) {
+      refreshBtn.disabled = false;
+      refreshBtn.classList.remove("is-loading");
+    }
   }
 }
 
@@ -424,8 +650,8 @@ function renderRetry() {
   if (!retryFailedBtn) return;
   retryFailedBtn.hidden = failedRows.length === 0;
   retryFailedBtn.textContent = failedRows.length > 1
-    ? `retry failed (${failedRows.length})`
-    : "retry failed";
+    ? `Retry failed (${failedRows.length})`
+    : "Retry failed";
 }
 
 function canRetryItem(item) {
@@ -433,15 +659,15 @@ function canRetryItem(item) {
 }
 
 function failRow(item, message) {
-  setRow(item, "error", message);
+  setRow(item, "error", message, message, "error");
   item.state = "failed";
   if (canRetryItem(item) && !failedRows.includes(item)) failedRows.push(item);
   renderRetry();
   refreshHint();
 }
 
-function okRow(item, text) {
-  setRow(item, "ok", text);
+function okRow(item, text, kind) {
+  setRow(item, "ok", text, text, kind || "check");
   item.state = "done";
   const index = failedRows.indexOf(item);
   if (index >= 0) {
@@ -457,14 +683,14 @@ function applyResult(item, result) {
     return;
   }
   const kind = result && result.circle ? "circle" : result && result.voice ? "voice" : "document";
-  const id = result && result.id !== undefined && result.id !== null ? ` · #${result.id}` : "";
-  okRow(item, `${kind}${id}`);
+  const id = result && result.id !== undefined && result.id !== null ? ` #${result.id}` : "";
+  okRow(item, `${kind}${id}`, kind);
 }
 
 /* A ledger row remembers the frozen destination of its batch so a retry cannot drift. */
 function buildItem(batch, path) {
   const base = basename(path);
-  const item = buildRow(base, "queued", "pending", destinationText(batch.account, batch.chat));
+  const item = buildRow(base, "queued", "pending", destinationText(batch.account, batch.chat), "pending");
   item.path = path;
   item.base = base;
   item.account = batch.account;
@@ -518,7 +744,7 @@ function onProgress(payload) {
     return;
   }
   const kind = payload.circle ? "circle" : payload.voice ? "voice" : "document";
-  okRow(item, `${kind} · #${payload.id}`);
+  okRow(item, `${kind} #${payload.id}`, kind);
 }
 
 function reconcile(batch, result) {
@@ -573,6 +799,7 @@ function reconcile(batch, result) {
         "",
         "pending",
         destinationText(batch.account, batch.chat),
+        "pending",
       );
       applyResult(item, entry);
     }
@@ -587,7 +814,7 @@ async function sendBatch(batch) {
     for (const item of batch.rows) {
       item.state = "sending";
       const encoding = looksAudio(item.path) || looksVideo(item.path);
-      setRow(item, "pending", encoding ? "encoding…" : "uploading…");
+      setRow(item, "pending", encoding ? "encoding…" : "uploading…", "", "pending");
       const pool = activeByPath.get(item.path);
       if (pool) pool.push(item);
       else activeByPath.set(item.path, [item]);
@@ -656,19 +883,19 @@ async function enqueue(paths) {
 
   const selectionOk = await waitForPendingSelection();
   if (!selectionOk) {
-    setBanner("recipient change failed — drop again to confirm", true, "send");
+    setBanner("Recipient change failed. Drop again to confirm.", true, "send");
     return;
   }
   if (isOverlayOpen()) return;
 
   if (!appState.account) {
-    setBanner("log in with a Telegram account first", false, "send");
+    setBanner("Sign in with a Telegram account first.", false, "send");
     return;
   }
 
   const chat = currentChat();
   if (!chat) {
-    setBanner("pick a recipient first", false, "send");
+    setBanner("Select a recipient above before sending.", false, "send");
     return;
   }
 
@@ -711,7 +938,7 @@ function handleDrop(paths) {
   if (key === lastDrop.key && now - lastDrop.at < DEDUPE_MS) return;
   lastDrop = { key, at: now };
 
-  enqueue(clean).catch((error) => addRow("send", errorText(error), "error"));
+  enqueue(clean).catch((error) => addRow("Send", errorText(error), "error"));
 }
 
 /* ---------- login overlay ---------- */
@@ -720,6 +947,7 @@ function showStep(step) {
   for (const section of loginEl.querySelectorAll(".step")) {
     section.hidden = Number(section.dataset.step) !== step;
   }
+  if (loginStepLabelEl) loginStepLabelEl.textContent = `Step ${step} of 3`;
 }
 
 function setLoginError(text) {
@@ -742,6 +970,7 @@ function resetLoginButtons() {
 
 function openLogin(opener) {
   closeAllMenus();
+  resetRemoveConfirm();
   loginSeq += 1;
   const active = document.activeElement;
   loginOpener = opener || (
@@ -793,7 +1022,8 @@ async function sendCode() {
   await attempt(sendCodeBtn, async (seq) => {
     const phone = phoneInput.value.trim();
     if (!phone) {
-      setLoginError("enter a phone number");
+      setLoginError("Enter a phone number including country code.");
+      phoneInput.focus();
       return;
     }
     const result = await invoke("login_start", { phone });
@@ -805,7 +1035,7 @@ async function sendCode() {
       codeInput.focus();
       return;
     }
-    setLoginError((result && result.error) || "could not send code");
+    setLoginError((result && result.error) || "Could not send verification code.");
   });
 }
 
@@ -814,10 +1044,11 @@ async function applyLoginResult(result) {
   closeLogin();
   renderAccounts();
   renderSettingsFields();
+  updateRuntimePill();
   if (accounts().length) {
     const saved = currentChat();
     if (saved) renderSavedTarget(saved);
-    else renderPlaceholder("— loading recipients —");
+    else renderPlaceholder("Loading recipients…");
     await loadTargets();
   }
 }
@@ -826,7 +1057,8 @@ async function signIn() {
   await attempt(signInBtn, async (seq) => {
     const code = codeInput.value.trim();
     if (!code) {
-      setLoginError("enter the code");
+      setLoginError("Enter the code sent to Telegram.");
+      codeInput.focus();
       return;
     }
     const result = await invoke("login_code", { phone: loginPhone, code, phoneHash });
@@ -840,7 +1072,7 @@ async function signIn() {
       passwordInput.focus();
       return;
     }
-    setLoginError((result && result.error) || "sign in failed");
+    setLoginError((result && result.error) || "Sign in failed.");
   });
 }
 
@@ -848,7 +1080,8 @@ async function confirmPassword() {
   await attempt(confirmPasswordBtn, async (seq) => {
     const password = passwordInput.value;
     if (!password) {
-      setLoginError("enter the password");
+      setLoginError("Enter your two-step verification password.");
+      passwordInput.focus();
       return;
     }
     const result = await invoke("login_password", { phone: loginPhone, password });
@@ -857,7 +1090,7 @@ async function confirmPassword() {
       await applyLoginResult(result);
       return;
     }
-    setLoginError((result && result.error) || "password rejected");
+    setLoginError((result && result.error) || "Password rejected.");
   });
 }
 
@@ -875,8 +1108,8 @@ function renderRuntimeInfo() {
   const lines = [];
   if (runtime && runtime.python) lines.push(`python: ${runtime.python}`);
   if (runtime && runtime.ffmpeg) lines.push(`ffmpeg: ${runtime.ffmpeg}`);
-  if (runtime && runtime.error) lines.push(`error: ${runtime.error}`);
-  if (!lines.length) lines.push("runtime not initialized");
+  if (runtime && runtime.error) lines.push(`note: ${runtime.error}`);
+  if (!lines.length) lines.push("Runtime not initialized.");
   runtimeInfoEl.textContent = lines.join("\n");
 }
 
@@ -890,7 +1123,11 @@ function resolvedTheme(preference) {
 function applyTheme(preference) {
   const normalized = THEMES.some((theme) => theme.id === preference) ? preference : "system";
   themePreference = normalized;
-  document.documentElement.dataset.theme = resolvedTheme(normalized);
+  const resolved = resolvedTheme(normalized);
+  document.documentElement.dataset.theme = resolved;
+  if (themeColorMeta && THEME_CANVAS_COLORS[resolved]) {
+    themeColorMeta.setAttribute("content", THEME_CANVAS_COLORS[resolved]);
+  }
   if (!themesEl) return;
   const buttons = [...themesEl.children].filter((node) => node.tagName === "BUTTON");
   if (!buttons.length) return;
@@ -911,7 +1148,7 @@ async function chooseTheme(button) {
     if (next) appState = next;
     applyTheme((next && next.theme) || button.dataset.theme);
   } catch (error) {
-    addRow("theme", errorText(error), "error");
+    addRow("Theme", errorText(error), "error");
   }
 }
 
@@ -922,9 +1159,18 @@ function renderThemes() {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.theme = theme.id;
-      button.textContent = theme.label;
       button.setAttribute("role", "radio");
       button.setAttribute("aria-checked", "false");
+
+      const swatch = document.createElement("span");
+      swatch.className = "theme-swatch";
+      swatch.setAttribute("aria-hidden", "true");
+      swatch.style.background = theme.swatch;
+
+      const label = document.createElement("span");
+      label.textContent = theme.label;
+
+      button.append(swatch, label);
       themesEl.append(button);
     }
   }
@@ -951,10 +1197,11 @@ function renderCheck(label, result) {
 async function runChecks() {
   if (!checkBtn || !checksEl) return;
   checkBtn.disabled = true;
+  checkBtn.classList.add("is-loading");
   checksEl.textContent = "";
   const pending = document.createElement("div");
   pending.className = "check-row";
-  pending.textContent = "checking…";
+  pending.textContent = "Checking runtime…";
   checksEl.append(pending);
   try {
     const result = await invoke("diagnostics");
@@ -967,6 +1214,7 @@ async function runChecks() {
     renderCheck("checks", { ok: false, detail: String(error) });
   } finally {
     checkBtn.disabled = false;
+    checkBtn.classList.remove("is-loading");
   }
 }
 
@@ -979,6 +1227,7 @@ function renderSettingsFields() {
 
 function openSettings(opener) {
   closeAllMenus();
+  resetRemoveConfirm();
   const active = document.activeElement;
   settingsOpener = opener || (
     active && active !== document.body && !settingsEl.contains(active)
@@ -1015,12 +1264,12 @@ async function saveApi() {
   const apiId = Number(raw);
   const apiHash = apiHashInput.value.trim();
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(apiId) || apiId <= 0) {
-    setSettingsError("api_id must be a positive whole number");
+    setSettingsError("api_id must be a positive whole number.");
     apiIdInput.focus();
     return;
   }
   if (!apiHash) {
-    setSettingsError("enter api_hash");
+    setSettingsError("Enter api_hash from my.telegram.org.");
     apiHashInput.focus();
     return;
   }
@@ -1029,6 +1278,7 @@ async function saveApi() {
     appState = await invoke("set_api_credentials", { apiId, apiHash });
     renderSettingsFields();
     clearBanner("credentials");
+    updateRuntimePill();
     if (runtime.ok !== false && runtime.error && !bannerOwner) {
       setBanner(runtime.error, false, "runtime-advisory");
     }
@@ -1036,7 +1286,7 @@ async function saveApi() {
       closeSettings({ restoreFocus: false });
       openLogin(addAccountBtn);
     } else {
-      setSettingsSaved("saved");
+      setSettingsSaved("Saved");
     }
   } catch (error) {
     setSettingsError(errorText(error));
@@ -1045,7 +1295,7 @@ async function saveApi() {
   }
 }
 
-/* ---------- custom listbox (formatted dropdown) ---------- */
+/* ---------- custom listbox (origin-aware searchable dropdown) ---------- */
 
 let selectSeq = 0;
 
@@ -1058,7 +1308,7 @@ function parseOptionText(text) {
   return { name: name || base, meta: rest.join(" \u00b7 "), kind };
 }
 
-function enhanceSelect(select) {
+function enhanceSelect(select, { withAvatar = false } = {}) {
   const wrap = select.parentElement;
   if (!wrap || wrap.querySelector(".select-btn")) return null;
 
@@ -1072,34 +1322,60 @@ function enhanceSelect(select) {
   button.setAttribute("aria-expanded", "false");
   if (ariaLabel) button.setAttribute("aria-label", ariaLabel);
 
+  let avatarEl = null;
+  if (withAvatar) {
+    avatarEl = document.createElement("span");
+    avatarEl.className = "select-avatar is-empty";
+    avatarEl.setAttribute("aria-hidden", "true");
+    button.append(avatarEl);
+  }
+
+  const textWrap = document.createElement("span");
+  textWrap.className = "select-text";
+
   const labelEl = document.createElement("span");
   labelEl.className = "select-label";
+  const subEl = document.createElement("span");
+  subEl.className = "select-sub";
+  subEl.hidden = true;
+  textWrap.append(labelEl, subEl);
+
   const caret = document.createElement("span");
   caret.className = "select-caret";
-  button.append(labelEl, caret);
+  caret.setAttribute("aria-hidden", "true");
+  caret.append(makeIcon("chevron", 14));
+  button.append(textWrap, caret);
 
   const menu = document.createElement("div");
   menu.className = "select-menu";
   menu.hidden = true;
+  menu.dataset.side = "bottom";
   menu.setAttribute("role", "listbox");
   menu.id = `listbox-${++selectSeq}`;
   if (ariaLabel) menu.setAttribute("aria-label", ariaLabel);
   button.setAttribute("aria-controls", menu.id);
 
+  const searchWrap = document.createElement("div");
+  searchWrap.className = "select-search-wrap";
+  searchWrap.hidden = true;
+
+  const searchIcon = makeIcon("search", 13);
+  searchIcon.setAttribute("class", "select-search-icon");
+
   const search = document.createElement("input");
   search.className = "select-search";
   search.type = "text";
-  search.placeholder = "search…";
+  search.placeholder = "Search…";
   search.spellcheck = false;
   search.autocomplete = "off";
   search.setAttribute("aria-label", "Search options");
   search.setAttribute("aria-controls", menu.id);
   search.setAttribute("aria-autocomplete", "list");
-  search.hidden = true;
+  searchWrap.append(searchIcon, search);
 
   const list = document.createElement("div");
   list.className = "select-list";
-  menu.append(search, list);
+  menu.append(searchWrap, list);
 
   select.classList.add("select-native");
   select.tabIndex = -1;
@@ -1118,7 +1394,15 @@ function enhanceSelect(select) {
 
   function syncLabel() {
     const option = select.selectedOptions[0];
-    labelEl.textContent = option ? option.textContent.trim() : "\u2014";
+    const raw = option ? option.textContent.trim() : "";
+    const parsed = parseOptionText(raw);
+    labelEl.textContent = parsed.name || "\u2014";
+    const subText = [parsed.meta, parsed.kind ? `[${parsed.kind}]` : ""].filter(Boolean).join(" ");
+    subEl.textContent = subText;
+    subEl.hidden = !subText;
+    if (avatarEl) {
+      fillAvatarNode(avatarEl, raw, option && !option.disabled ? option.value : "");
+    }
     const usable = [...select.options].some((item) => !item.disabled && item.value !== "");
     button.disabled = !usable;
   }
@@ -1142,8 +1426,8 @@ function enhanceSelect(select) {
     search.value = "";
     const options = [...select.options].filter((item) => !item.disabled && item.value !== "");
     if (!options.length) {
-      list.append(emptyNote("no options"));
-      search.hidden = true;
+      list.append(emptyNote("No options"));
+      searchWrap.hidden = true;
       return;
     }
     options.forEach((option, index) => {
@@ -1155,6 +1439,13 @@ function enhanceSelect(select) {
       if (option.selected) {
         item.classList.add("is-selected");
         item.setAttribute("aria-selected", "true");
+      }
+      if (withAvatar) {
+        const optAv = document.createElement("span");
+        optAv.className = "opt-avatar";
+        optAv.setAttribute("aria-hidden", "true");
+        fillAvatarNode(optAv, option.textContent, option.value);
+        item.append(optAv);
       }
       const { name, meta, kind } = parseOptionText(option.textContent);
       const nameEl = document.createElement("span");
@@ -1168,13 +1459,18 @@ function enhanceSelect(select) {
         metaEl.textContent = metaText;
         item.append(metaEl);
       }
+      if (option.selected) {
+        const check = makeIcon("check", 13);
+        check.setAttribute("class", "opt-check");
+        item.append(check);
+      }
       item.addEventListener("mousedown", (event) => {
         event.preventDefault();
         choose(option);
       });
       list.append(item);
     });
-    search.hidden = options.length < 8;
+    searchWrap.hidden = options.length < 8;
     activeIndex = -1;
   }
 
@@ -1195,8 +1491,8 @@ function enhanceSelect(select) {
     activeIndex = ((index % items.length) + items.length) % items.length;
     const current = items[activeIndex];
     current.classList.add("is-active");
-    const owner = search.hidden ? button : search;
-    const other = search.hidden ? search : button;
+    const owner = searchWrap.hidden ? button : search;
+    const other = searchWrap.hidden ? search : button;
     other.removeAttribute("aria-activedescendant");
     owner.setAttribute("aria-activedescendant", current.id);
     current.scrollIntoView({ block: "nearest" });
@@ -1240,7 +1536,7 @@ function enhanceSelect(select) {
     });
     let note = list.querySelector(".select-empty");
     if (!visibleEntries().length) {
-      if (!note) list.append(emptyNote("no matches"));
+      if (!note) list.append(emptyNote("No matches"));
       clearActive();
       if (!menu.hidden) positionMenu();
       return;
@@ -1260,14 +1556,15 @@ function enhanceSelect(select) {
     }
     const rect = button.getBoundingClientRect();
     const margin = 8;
-    const gap = 3;
-    const width = Math.min(Math.max(rect.width, 180), Math.max(120, window.innerWidth - margin * 2));
+    const gap = 4;
+    const width = Math.min(Math.max(rect.width, 200), Math.max(120, window.innerWidth - margin * 2));
     const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - margin - gap);
     const spaceAbove = Math.max(0, rect.top - margin - gap);
     menu.style.width = `${width}px`;
     menu.style.maxHeight = "";
     const naturalHeight = menu.scrollHeight;
     const openAbove = spaceBelow < Math.min(320, naturalHeight) && spaceAbove > spaceBelow;
+    menu.dataset.side = openAbove ? "top" : "bottom";
     const chosenSpace = openAbove ? spaceAbove : spaceBelow;
     const maxHeight = Math.min(320, Math.max(0, chosenSpace));
     menu.style.maxHeight = `${maxHeight}px`;
@@ -1290,7 +1587,7 @@ function enhanceSelect(select) {
     const selected = entries().findIndex((item) => item.classList.contains("is-selected"));
     if (selected >= 0) setActive(selected);
     if (typeof seed === "string" && seed) {
-      if (!search.hidden) {
+      if (!searchWrap.hidden) {
         search.value = seed;
         applyFilter(seed);
       } else {
@@ -1298,7 +1595,7 @@ function enhanceSelect(select) {
         jumpByPrefix(seed);
       }
     }
-    if (!search.hidden) {
+    if (!searchWrap.hidden) {
       search.focus();
       if (seed) search.setSelectionRange(seed.length, seed.length);
     }
@@ -1349,7 +1646,7 @@ function enhanceSelect(select) {
       event.preventDefault();
       if (menu.hidden) {
         openMenu(event.key);
-      } else if (search.hidden) {
+      } else if (searchWrap.hidden) {
         jumpByPrefix(event.key);
       } else {
         search.focus();
@@ -1388,10 +1685,10 @@ function enhanceSelect(select) {
       return;
     }
     const wasSearchFocused = document.activeElement === search;
-    const query = search.hidden ? "" : search.value;
+    const query = searchWrap.hidden ? "" : search.value;
     rebuild();
     positionMenu();
-    if (!search.hidden && query) {
+    if (!searchWrap.hidden && query) {
       search.value = query;
       applyFilter(query);
     } else {
@@ -1399,8 +1696,8 @@ function enhanceSelect(select) {
       if (selected >= 0) setActive(selected);
       else clearActive();
     }
-    if (search.hidden && wasSearchFocused) button.focus();
-    else if (!search.hidden && document.activeElement === button) search.focus();
+    if (searchWrap.hidden && wasSearchFocused) button.focus();
+    else if (!searchWrap.hidden && document.activeElement === button) search.focus();
   }).observe(select, {
     childList: true,
     subtree: true,
@@ -1415,7 +1712,11 @@ function enhanceSelect(select) {
 /* ---------- drag & drop ---------- */
 
 function bindHotState() {
-  const hot = (on) => zoneEl.classList.toggle("hot", Boolean(on) && !isOverlayOpen());
+  const hot = (on) => {
+    isDragHot = Boolean(on) && !isOverlayOpen();
+    zoneEl.classList.toggle("hot", isDragHot);
+    syncDropStageState();
+  };
   try {
     if (tauriWebview && typeof tauriWebview.getCurrentWebview === "function") {
       return Promise.resolve(
@@ -1452,7 +1753,7 @@ function rawDragEvents(hot) {
       { target },
     ),
   ]).catch((error) => {
-    addRow("drag & drop", `unavailable: ${errorText(error)}`, "error");
+    addRow("Drag & drop", `unavailable: ${errorText(error)}`, "error");
   });
 }
 
@@ -1463,15 +1764,13 @@ function wireChrome() {
     ? tauriWindow.getCurrentWindow()
     : null;
 
-  // Frameless windows lose their native resize border; these strips ask the
-  // window manager to start a resize drag instead.
   for (const handle of document.querySelectorAll("[data-resize]")) {
     handle.addEventListener("mousedown", (event) => {
       if (event.button !== 0 || !currentWindow || !currentWindow.startResizeDragging) return;
       event.preventDefault();
       currentWindow
         .startResizeDragging(handle.dataset.resize)
-        .catch((error) => addRow("resize", errorText(error), "error"));
+        .catch((error) => addRow("Resize", errorText(error), "error"));
     });
   }
   if (currentWindow) {
@@ -1495,12 +1794,16 @@ function wireChrome() {
     if (!link) return;
     event.preventDefault();
     invoke("open_url", { url: link.dataset.open }).catch((error) => {
-      addRow("link", errorText(error), "error");
+      addRow("Link", errorText(error), "error");
     });
   });
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (removeConfirmKey) {
+      resetRemoveConfirm();
+      return;
+    }
     if (settingsEl && !settingsEl.hidden) {
       event.preventDefault();
       closeSettings();
@@ -1517,10 +1820,11 @@ function wire() {
       onProgress((event && event.payload) || {});
     })
     .catch((error) => {
-      addRow("progress", `unavailable: ${errorText(error)}`, "error");
+      addRow("Progress", `unavailable: ${errorText(error)}`, "error");
     });
 
   accountSelect.addEventListener("change", () => {
+    resetRemoveConfirm();
     const key = accountSelect.value;
     if (!key) return;
     const req = ++setAccountSeq;
@@ -1535,13 +1839,13 @@ function wire() {
         renderAccounts();
         const saved = currentChat();
         if (saved) renderSavedTarget(saved);
-        else renderPlaceholder("— loading recipients —");
+        else renderPlaceholder("Loading recipients…");
         loadTargets();
         return true;
       } catch (error) {
         if (req !== setAccountSeq) return true;
         renderAccounts();
-        addRow("account", errorText(error), "error");
+        addRow("Account", errorText(error), "error");
         return false;
       }
     });
@@ -1555,9 +1859,26 @@ function wire() {
     openLogin(addAccountBtn);
   });
 
+  removeAccountBtn.addEventListener("blur", () => {
+    if (removeConfirmKey) resetRemoveConfirm();
+  });
+
   removeAccountBtn.addEventListener("click", async () => {
     const key = accountSelect.value;
     if (!key) return;
+
+    if (removeConfirmKey !== key) {
+      removeConfirmKey = key;
+      removeAccountBtn.classList.add("is-confirming");
+      removeAccountBtn.textContent = "Remove?";
+      removeAccountBtn.title = "Click again to remove this account";
+      removeAccountBtn.setAttribute("aria-label", "Click again to confirm removing this account");
+      clearTimeout(removeConfirmTimer);
+      removeConfirmTimer = setTimeout(resetRemoveConfirm, REMOVE_CONFIRM_MS);
+      return;
+    }
+
+    resetRemoveConfirm();
     removeAccountBtn.disabled = true;
     setAccountSeq += 1;
     setChatSeq += 1;
@@ -1571,15 +1892,16 @@ function wire() {
       if (accounts().length) {
         const saved = currentChat();
         if (saved) renderSavedTarget(saved);
-        else renderPlaceholder("— loading recipients —");
+        else renderPlaceholder("Loading recipients…");
         await loadTargets();
       } else {
         refreshBtn.disabled = false;
+        refreshBtn.classList.remove("is-loading");
         renderPlaceholder();
         openLogin(addAccountBtn);
       }
     } catch (error) {
-      addRow("account", errorText(error), "error");
+      addRow("Account", errorText(error), "error");
       removeAccountBtn.disabled = accounts().length === 0;
     }
   });
@@ -1587,6 +1909,7 @@ function wire() {
   chatSelect.addEventListener("change", () => {
     const chat = chatSelect.value;
     if (!chat) return;
+    syncDropStageState();
     const req = ++setChatSeq;
     const acct = appState.account;
     const prev = pendingChatPromise || Promise.resolve(true);
@@ -1603,11 +1926,12 @@ function wire() {
         if (next) appState = next;
         if (!appState.chats || typeof appState.chats !== "object") appState.chats = {};
         if (appState.account) appState.chats[appState.account] = chat;
+        syncDropStageState();
         return true;
       } catch (error) {
         if (req !== setChatSeq || appState.account !== acct) return true;
         syncChatSelect(currentChat());
-        addRow("recipient", errorText(error), "error");
+        addRow("Recipient", errorText(error), "error");
         return false;
       }
     });
@@ -1658,7 +1982,7 @@ function wire() {
       });
       if (Array.isArray(paths)) handleDrop(paths);
     } catch (error) {
-      addRow("file picker", errorText(error), "error");
+      addRow("File picker", errorText(error), "error");
     }
   });
 
@@ -1666,6 +1990,7 @@ function wire() {
   signInBtn.addEventListener("click", signIn);
   confirmPasswordBtn.addEventListener("click", confirmPassword);
   loginCancelBtn.addEventListener("click", () => closeLogin());
+  if (loginCloseBtn) loginCloseBtn.addEventListener("click", () => closeLogin());
 
   for (const input of [phoneInput, codeInput, passwordInput]) {
     input.addEventListener("keydown", (event) => {
@@ -1680,6 +2005,7 @@ function wire() {
   }
 
   settingsToggleBtn.addEventListener("click", () => openSettings(settingsToggleBtn));
+  if (runtimeStatusBtn) runtimeStatusBtn.addEventListener("click", () => openSettings(runtimeStatusBtn));
   settingsCloseBtn.addEventListener("click", () => closeSettings());
   saveApiBtn.addEventListener("click", saveApi);
   for (const input of [apiIdInput, apiHashInput]) {
@@ -1694,10 +2020,10 @@ function wire() {
 
 async function boot() {
   wireChrome();
-  setBanner("preparing runtime…", false, "boot");
-  renderPlaceholder();
+  setBanner("Preparing runtime…", false, "boot");
+  renderPlaceholder("Loading recipients…");
   accountCombobox = enhanceSelect(accountSelect);
-  chatCombobox = enhanceSelect(chatSelect);
+  chatCombobox = enhanceSelect(chatSelect, { withAvatar: true });
 
   try {
     const prepared = await invoke("prepare");
@@ -1707,18 +2033,19 @@ async function boot() {
     const msg = errorText(error);
     runtime = { ok: false, error: msg };
     setBanner(msg, true, "runtime");
-    addRow("runtime", msg, "error");
+    addRow("Runtime", msg, "error");
   }
 
   renderAccounts();
   renderRetry();
   renderSettingsFields();
   renderRuntimeInfo();
+  updateRuntimePill();
 
   if (runtime.ok === false) {
-    setBanner(runtime.error || "runtime unavailable", true, "runtime");
+    setBanner(runtime.error || "Runtime unavailable.", true, "runtime");
   } else if (!Number(appState.api_id) || !appState.api_hash) {
-    setBanner("Add api_id and api_hash in settings to log in.", false, "credentials");
+    setBanner("Add api_id and api_hash in Settings to sign in.", false, "credentials");
   } else if (runtime.error) {
     setBanner(runtime.error, false, "runtime-advisory");
   } else {
@@ -1746,7 +2073,7 @@ async function boot() {
 
   const saved = currentChat();
   if (saved) renderSavedTarget(saved);
-  else renderPlaceholder("— loading recipients —");
+  else renderPlaceholder("Loading recipients…");
   await loadTargets();
 }
 

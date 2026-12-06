@@ -1,231 +1,220 @@
 ---
 name: VoiceDrop
-description: A portable Telegram sender shaped like one printed consignment label.
+description: A portable Telegram media sender crafted as a Studio Mastering desktop utility.
 colors:
-  bench: "#1d2021"
-  label-paper: "#32302f"
-  label-tint: "#3c3836"
-  ink: "#ebdbb2"
-  ink-muted: "#b1a190"
-  rule-hairline: "#665c54"
-  control-line: "#8a7d70"
-  signal: "#fe8019"
-  success: "#b8bb26"
-  danger: "#fd6a55"
-  warning: "#fabd2f"
-  sheet-edge: "#4a4441"
-  scrim: "rgba(20, 20, 19, 0.9)"
-  scrim-shadow: "rgba(0, 0, 0, 0.55)"
+  bg-canvas: "#0D0F12"
+  bg-shell: "#15181C"
+  bg-surface: "#1B1F25"
+  bg-hover: "#232830"
+  bg-active: "#2A303A"
+  bg-input: "#121519"
+  ink: "#F2F0EB"
+  ink-2: "#A3AAB5"
+  ink-3: "#858E9C"
+  border: "rgba(242, 240, 235, 0.08)"
+  border-strong: "rgba(242, 240, 235, 0.16)"
+  accent: "#E8643C"
+  accent-hover: "#F2764F"
+  accent-ink: "#F27B57"
+  accent-on: "#140B08"
+  ok: "#4ADE80"
+  err: "#F87171"
+  warn: "#FBBF24"
+  scrim: "rgba(8, 10, 13, 0.78)"
 typography:
-  display-xl:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
-    fontSize: "24px"
+  recipient-lg:
+    fontFamily: "Golos Text, Segoe UI, system-ui, sans-serif"
+    fontSize: "16px"
     fontWeight: 600
-    lineHeight: 1.15
-  display-lg:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
-    fontSize: "21px"
-    fontWeight: 600
-    lineHeight: 1.15
-    letterSpacing: "-0.005em"
-  display:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
-    fontSize: "20px"
-    fontWeight: 600
-    lineHeight: 1.2
-  display-sm:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
-    fontSize: "18px"
-    fontWeight: 600
-    lineHeight: 1.2
-  title-sm:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
+    lineHeight: 1.25
+    letterSpacing: "-0.015em"
+  recipient:
+    fontFamily: "Golos Text, Segoe UI, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 600
-    letterSpacing: "0.1em"
-  heading:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
+    lineHeight: 1.25
+    letterSpacing: "-0.015em"
+  title:
+    fontFamily: "Golos Text, Segoe UI, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 600
-  wordmark:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
-    fontSize: "13px"
-    fontWeight: 700
-    letterSpacing: "0.18em"
-  compact-title:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
-    fontSize: "12px"
-    fontWeight: 600
-  data-sm:
-    fontFamily: "Cascadia Mono, Consolas, ui-monospace, monospace"
-    fontSize: "12px"
-    fontWeight: 400
-  title:
-    fontFamily: "Bahnschrift, DIN Alternate, Segoe UI, system-ui, sans-serif"
-    fontSize: "17px"
-    fontWeight: 600
-    lineHeight: 1.2
-    letterSpacing: "0.01em"
+    lineHeight: 1.3
+    letterSpacing: "-0.015em"
   body:
-    fontFamily: "Segoe UI, system-ui, sans-serif"
-    fontSize: "12.5px"
+    fontFamily: "Golos Text, Segoe UI, system-ui, sans-serif"
+    fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.45
+  control:
+    fontFamily: "Golos Text, Segoe UI, system-ui, sans-serif"
+    fontSize: "12.5px"
+    fontWeight: 500
+    lineHeight: 1.35
   label:
-    fontFamily: "Cascadia Mono, Consolas, ui-monospace, monospace"
-    fontSize: "11px"
-    fontWeight: 400
-    letterSpacing: "0.1em"
-  data:
-    fontFamily: "Cascadia Mono, Consolas, ui-monospace, monospace"
+    fontFamily: "Golos Text, Segoe UI, system-ui, sans-serif"
+    fontSize: "11.5px"
+    fontWeight: 500
+    lineHeight: 1.35
+  mono:
+    fontFamily: "JetBrains Mono, Cascadia Mono, ui-monospace, monospace"
     fontSize: "11px"
     fontWeight: 400
     lineHeight: 1.5
+  avatar-sm:
+    fontFamily: "Golos Text, Segoe UI, system-ui, sans-serif"
+    fontSize: "10px"
+    fontWeight: 600
+    lineHeight: 1
 rounded:
-  field: "2px"
-  sheet: "3px"
+  shell: "12px"
+  panel: "10px"
+  control: "8px"
+  item: "6px"
 spacing:
-  hair: "4px"
-  tight: "6px"
+  xs: "4px"
+  sm: "6px"
   base: "8px"
-  label: "10px"
-  gutter: "12px"
-  roomy: "15px"
+  md: "12px"
+  lg: "16px"
+  xl: "20px"
 components:
   select-recipient:
-    backgroundColor: "{colors.label-paper}"
+    backgroundColor: "{colors.bg-surface}"
     textColor: "{colors.ink}"
-    typography: "{typography.display}"
-    rounded: "{rounded.field}"
-    padding: "5px 28px 5px 10px"
-    height: "38px"
+    typography: "{typography.recipient}"
+    rounded: "{rounded.control}"
+    padding: "0 10px 0 6px"
+    height: "36px"
   select-sender:
-    backgroundColor: "{colors.label-paper}"
+    backgroundColor: "{colors.bg-surface}"
     textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.field}"
-    padding: "3px 20px 3px 6px"
-    height: "24px"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 8px 0 10px"
+    height: "28px"
   input-field:
-    backgroundColor: "{colors.label-paper}"
+    backgroundColor: "{colors.bg-input}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.field}"
-    padding: "5px 7px"
-    height: "26px"
+    rounded: "{rounded.control}"
+    padding: "0 10px"
+    height: "34px"
   button-action:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.label-paper}"
-    typography: "{typography.label}"
-    rounded: "{rounded.field}"
-    padding: "6px 13px"
-    height: "27px"
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-on}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 14px"
+    height: "32px"
   chip:
-    backgroundColor: "{colors.label-paper}"
-    textColor: "{colors.ink-muted}"
-    rounded: "{rounded.field}"
-    size: "23px"
+    backgroundColor: "{colors.bg-surface}"
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.control}"
+    size: "28px"
   theme-chip:
-    backgroundColor: "{colors.label-paper}"
-    textColor: "{colors.ink-muted}"
-    typography: "{typography.label}"
-    rounded: "{rounded.field}"
-    padding: "3px 8px"
-    height: "21px"
+    backgroundColor: "{colors.bg-surface}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.control}"
+    rounded: "{rounded.item}"
+    padding: "0 10px 0 8px"
+    height: "28px"
 ---
 
 ## Overview
 
-VoiceDrop is a working window that behaves like one printed consignment label:
-destination at the top, a fill field in the body, and a perforated tracking
-ledger at the bottom edge. The world is thermal-label printing on a matte bench —
-paper stock, thermal ink, hairline rules, crop marks and a single courier signal.
-Expression never competes with the task: every control is a plain button, input,
-or custom searchable listbox, dressed in the label's paper and ink.
+VoiceDrop is a Studio Mastering desktop utility for sending files to Telegram:
+an unmistakable recipient deck with a monogram avatar at the top, a recessed
+24-bar acoustic waveform drop chamber in the center, and a scannable icon-led
+activity feed below. Every control uses familiar desktop affordances, 1px
+structural hairlines, nested radii, and crisp tactile feedback (`scale(0.97)`
+on press, origin-aware menus).
 
-The signature moment is printing: a drop stamps a tracking line into the ledger
-and the row arrives with a short clip-path sweep.
+The signature moment is acoustic drop & transmission: dragging files over the
+window lights the 24-bar waveform in terracotta-amber, confirms the exact target
+chat inline (`Release to send` / `to <Recipient>`), and animates truthfully
+while FFmpeg converts and Telethon uploads before settling an icon-led row
+with its tabular Telegram message `#id`.
 
 ## Colors
 
-Four stocks ship as themes; `gruvbox-dark` is the default, `system` follows the
-OS light/dark preference and resolves to gruvbox.
+Four Studio Mastering themes ship (preserving existing config theme IDs);
+`gruvbox-dark` (Studio Dark) is the default, and `system` follows the OS
+light/dark preference (`Studio Dark` / `Studio Light`).
 
-| role | gruvbox dark | gruvbox light | paper | slate |
+| role | Studio Dark (`gruvbox-dark`) | Studio Light (`gruvbox-light`) | Paper (`paper`) | Graphite (`slate`) |
 |---|---|---|---|---|
-| bench | #1d2021 | #3c3836 | #1b1c1f | #242933 |
-| paper | #32302f | #fbf1c7 | #f5f3ed | #3b4252 |
-| tint | #3c3836 | #f2e5bc | #efece2 | #434c5e |
-| ink | #ebdbb2 | #3c3836 | #141516 | #eceff4 |
-| muted ink | #b1a190 | #6f6259 | #6b665c | #b3bdd0 |
-| signal | #fe8019 | #af3a03 | #d8412f | #88c0d0 |
-| success | #b8bb26 | #6d6906 | #1f6b4a | #a3be8c |
-| danger | #fd6a55 | #9d0006 | #b3261e | #ef9aa0 |
+| canvas | #0D0F12 | #E6E3DC | #17191D | #13171E |
+| shell | #15181C | #F9F8F5 | #F5F2EB | #1B212C |
+| surface | #1B1F25 | #F1EFEA | #ECE8DE | #222936 |
+| ink | #F2F0EB | #16181C | #151618 | #EEF2F7 |
+| secondary ink | #A3AAB5 | #525864 | #555149 | #A8B4C7 |
+| tertiary ink | #858E9C | #616874 | #635E55 | #8C9AB0 |
+| accent | #E8643C | #C2431E | #B9351F | #5CC4DF |
+| accent ink | #F27B57 | #B53B17 | #A62D19 | #7FD3EA |
+| success | #4ADE80 | #157A3B | #186A45 | #6EE7B7 |
+| danger | #F87171 | #B91C1C | #AE241C | #FCA5A5 |
+| warning | #FBBF24 | #965604 | #8C5205 | #FCD34D |
 
-Colour does real work: signal marks the actionable and the drag-over state,
-success/danger live only in ledger text (never colour alone — the text says
-`voice · #id` or the failure reason). All body text passes 4.5:1 on both paper
-and tint; control borders meet 3:1 against paper.
+Every text/surface/accent combination meets WCAG AA (`>= 4.5:1`). Status never
+relies on colour alone: every row pairs an explicit media/state icon with
+`voice #id`, `circle #id`, `document #id`, or the full error reason.
 
 ## Typography
 
-Three voices, each with a job. Condensed label-grotesque (Bahnschrift) carries
-the wordmark and the recipient; monospace (Cascadia Mono/Consolas) carries only
-real codes — timestamps, ids, api fields, paths, micro labels; Segoe UI carries
-body copy and inputs. Nothing else appears at display scale: the recipient line
-is the largest thing on the sheet.
+Two self-hosted offline `.woff2` families (`ui/fonts/`, full Cyrillic + Latin +
+Latin-ext, zero network requests):
 
-Micro labels are 9px mono, uppercase, tracked 0.14em, muted. Data rows are 11px
-mono at 1.5 line height. No font is loaded from the network.
+- **Golos Text** (`400..700`): brand wordmark, recipient display (`15px–16px`),
+  headings (`14px`), body & controls (`12.5px–13px`), sentence-case labels (`11.5px`).
+- **JetBrains Mono** (`400..600`): strictly for codes, message IDs, counts,
+  `api_id` / `api_hash`, diagnostics output, and `tabular-nums`.
 
-## Layout
+Sentence case is used everywhere; no tracked ALL-CAPS micro-labels.
 
-One fluid sheet (`max-width: none`) with 10px of bench around it. Vertical
-order: title strip (drag handle + window controls), sender row, recipient block,
-fill field, perforated tracking ledger, footer action.
+## Layout & Shapes
 
-Height is shared, not fixed: the fill field is `flex: 2` capped at 340px, the
-ledger takes the remainder and scrolls. Below 400px window height the layout
-switches to a compact mode — tighter paddings, the file-type line hidden, ledger
-capped at a single readable line and its scrollbar removed. Above 700px width
-the fluid sheet keeps filling the window while type and paddings scale once
-(recipient 24px, rows 12px). Minimum window 340×260; nothing clips at any size.
+- One fluid studio chassis (`border-radius: 12px`) inset `6px` inside the
+  frameless canvas (`4px` when short, `8px` when roomy).
+- Nested radius ladder: `12px` shell → `10px` drop chamber, menus & modal cards
+  → `8px` inputs, combobox buttons & chips → `6px` menu options & theme swatches.
+- 4px spacing grid throughout.
+- Responsive from `340×260` (compact single-row drop bar, 1-line banner, zero
+  footer clipping) through `480×420` (default) to `700px+` (roomy 3-column
+  activity feed).
 
-## Elevation & Depth
+## Motion & Micro-interactions
 
-One plane, one shadow: the sheet floats on the bench with
-`0 12px 28px rgba(0,0,0,.42)` and a 1px inner ink hairline for the printed edge.
-Overlays (sign in, API & runtime) are paper cards on a solid 88% bench scrim, with
-a deeper offset shadow. No blur, no glass, no gradient.
-
-## Shapes
-
-2px on fields, chips and buttons; 3px on the sheet and cards. Rules are 1px at
-12–13% ink; the ledger's top edge is a 5px-on/5px-off perforation. The fill field
-carries four corner crop marks. No pills, no squircles, no coloured side bars.
+- Custom easing curves: `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` and
+  `--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1)`. Never `transition: all`,
+  never `ease-in`, never `scale(0)`.
+- Press feedback: `transform: scale(0.97)` on `:active` (120ms `--ease-out`).
+- Origin-aware dropdowns: `.select-menu` opens from `top left` below or
+  `bottom left` above via `@starting-style`. Modals open from `center`.
+- Hover transitions are gated behind `@media (hover: hover) and (pointer: fine)`.
+- `@media (prefers-reduced-motion: reduce)` stops all animations and transforms.
 
 ## Components
 
-- **Chip** (23×23): account add/remove and recipient refresh; drawn 12px SVG
-  strokes, hover turns the border and glyph to signal.
-- **Select**: custom searchable listbox (`enhanceSelect()`) backing a hidden
-  native `<select>`, with a custom 4px caret and keyboard navigation; the
-  recipient selector is 21–24px condensed and owns the width, the sender
-  selector is 11.5px.
-- **Row** (tracking): mono, hairline separators, name left / state right, 0.28s
-  clip-path stamp on arrival, `pending` shows a sweeping 14px line.
-- **Action** (Sign in / Save): ink-filled rectangle, paper text, mono 9.5px
-  tracked uppercase; hover shifts to signal.
-- **Theme chip**: mono 9px tracked uppercase, active inverts to ink on paper.
-- **Window controls**: 30×22 hit areas, drawn 1px minus and 1px crossed lines;
-  close tints danger on hover.
+- **Brand titlebar** (`32px`, `data-tauri-drag-region`): 3-bar acoustic geometric
+  mark + `VoiceDrop` wordmark (`translate="no"`) + SVG minimize/close controls.
+- **Recipient combobox** (`36px` / `42px` roomy): deterministic 2-letter
+  monogram avatar (or bookmark icon for Saved Messages), recipient display name,
+  muted mono `@handle`, rotating chevron, origin-aware searchable popover with
+  selected checkmark.
+- **Account strip** (`28px` controls): sender combobox, `+` add account, and
+  `−` remove account with inline 3.2s two-click confirmation (`Remove?`).
+- **Acoustic drop chamber**: recessed tonal surface (`#1B1F25`), 24-bar geometric
+  waveform SVG, sentence-case prompt, 3 icon-led media routing hints (`Audio as
+  voice`, `Video as circle`, `Other as file`), and `Choose files…` button.
+- **Activity feed**: fixed `16px` icon column (`voice`/`circle`/`document`/
+  `pending`/`error`), filename, destination, tabular mono status/ID, and full
+  wrapping error rows with `Retry failed` action.
+- **Footer**: clickable live runtime health indicator (`Ready` / `FFmpeg missing`
+  / `Add API keys` / `Runtime error`) left, `Settings` button right.
 
 ## Do's and Don'ts
 
-- Do keep the recipient line the loudest element; it is the only thing a
-  mis-send depends on.
-- Do keep monospace for codes and measurements only — never for prose.
-- Do let the ledger be blank: the empty state reads `no entries yet`.
-- Don't add gradients, glass, pills, or emoji/Unicode glyphs as icons.
-- Don't introduce a second accent; success and danger are state, not brand.
-- Don't let the label world dictate navigation — selectors and buttons stay
-  keyboard-accessible and predictable.
+- Do keep the recipient row and monogram immediately scannable at the top.
+- Do keep monospace for IDs, handles, API keys, and diagnostic paths only.
+- Do guard destructive account removal with inline confirmation.
+- Don't add gradients, colored glows, glass blur, emoji icons, or nested card shadows.
+- Don't use `innerHTML` or external network assets; keep CSP `default-src 'self'`.
