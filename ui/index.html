@@ -74,9 +74,9 @@
       </main>
     </div>
 
-    <section id="login" class="overlay" hidden>
+    <section id="login" class="overlay" role="dialog" aria-modal="true" aria-labelledby="loginTitle" hidden>
       <div class="card">
-        <h2>Sign in</h2>
+        <h2 id="loginTitle">Sign in</h2>
         <div class="step" data-step="1">
           <label class="field"><span class="micro">Phone</span><input id="phone" placeholder="+380…" autocomplete="off" spellcheck="false" /></label>
           <button id="sendCode" class="action">Send code</button>
@@ -95,10 +95,10 @@
       </div>
     </section>
 
-    <section id="settings" class="overlay" hidden>
+    <section id="settings" class="overlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
       <div class="card settings-card">
         <div class="card-head">
-          <h2>API &amp; runtime</h2>
+          <h2 id="settingsTitle">API &amp; runtime</h2>
           <button id="settingsClose" class="winbtn close" aria-label="Close settings" title="Close"></button>
         </div>
         <div class="card-body">
@@ -116,7 +116,11 @@
         <label class="field"><span class="micro">api_id</span><input id="apiId" inputmode="numeric" /></label>
         <label class="field"><span class="micro">api_hash</span><input id="apiHash" spellcheck="false" /></label>
         <a class="link" href="#" data-open="https://github.com/ooodnakov/voice-drop/blob/master/docs/API-KEYS.md">how to get api_id / api_hash →</a>
-        <button id="saveApi" class="action">Save</button>
+        <div class="settings-actions">
+          <button id="saveApi" class="action">Save</button>
+          <span id="settingsSaved" class="settings-saved" role="status" aria-live="polite"></span>
+        </div>
+        <div id="settingsError" class="error" role="alert"></div>
         <div id="runtimeInfo" class="mono"></div>
         </div>
       </div>
