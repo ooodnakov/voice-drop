@@ -20,7 +20,6 @@
         "decorations": false,
         "dragDropEnabled": true,
         "transparent": false,
-        "theme": "Dark",
         "resizable": true,
         "maximizable": true
       }
