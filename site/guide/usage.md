@@ -24,19 +24,19 @@ Each dropped batch freezes its active account and recipient at the moment of dro
 
 - **Frameless window**: the printed title strip acts as the drag handle, the drawn `–` and `×` buttons minimize and close the window, and its edges and corners resize it (minimum `340×260`, default `480×420`).
 - **Fluid card**: the label card fills the window, widening the ledger columns as the window expands and switching to a compact layout below 400 px height.
-- **Tracking ledger**: prints one row per file with its outcome (`voice · #id`, `circle · #id`, `document · #id`, or the error message). When any files fail, a `retry failed` link re-queues only the failed items for their original account and recipient.
+- **Activity feed**: logs one row per file with a media/status icon and its outcome (`voice #id`, `circle #id`, `document #id`, or the error message). When any files fail, a `Retry failed` button re-queues only the failed items for their original account and recipient.
 
 ## Themes
 
-Open settings (`api & runtime → Theme`) to choose between five theme modes (`gruvbox-dark` is the default; `system` follows the OS light/dark preference and resolves to Gruvbox Dark or Gruvbox Light):
+Open settings (`Settings → Theme`) to choose between five theme modes (`Studio Dark` is the default; `System` follows the OS light/dark preference and resolves to `Studio Dark` or `Studio Light`):
 
-| Role | `gruvbox-dark` | `gruvbox-light` | `paper` | `slate` |
+| Role | Studio Dark (`gruvbox-dark`) | Studio Light (`gruvbox-light`) | Paper (`paper`) | Graphite (`slate`) |
 |---|---|---|---|---|
-| Bench | `#1d2021` | `#3c3836` | `#1b1c1f` | `#242933` |
-| Paper | `#32302f` | `#fbf1c7` | `#f5f3ed` | `#3b4252` |
-| Tint | `#3c3836` | `#f2e5bc` | `#efece2` | `#434c5e` |
-| Ink | `#ebdbb2` | `#3c3836` | `#141516` | `#eceff4` |
-| Muted ink | `#b1a190` | `#6f6259` | `#6b665c` | `#b3bdd0` |
-| Signal | `#fe8019` | `#af3a03` | `#d8412f` | `#88c0d0` |
-| Success | `#b8bb26` | `#6d6906` | `#1f6b4a` | `#a3be8c` |
-| Danger | `#fd6a55` | `#9d0006` | `#b3261e` | `#ef9aa0` |
+| Canvas | `#0D0F12` | `#E6E3DC` | `#17191D` | `#13171E` |
+| Shell | `#15181C` | `#F9F8F5` | `#F5F2EB` | `#1B212C` |
+| Surface | `#1B1F25` | `#F1EFEA` | `#ECE8DE` | `#222936` |
+| Ink | `#F2F0EB` | `#16181C` | `#151618` | `#EEF2F7` |
+| Secondary ink | `#A3AAB5` | `#525864` | `#555149` | `#A8B4C7` |
+| Accent | `#E8643C` | `#C2431E` | `#B9351F` | `#5CC4DF` |
+| Success | `#4ADE80` | `#157A3B` | `#186A45` | `#6EE7B7` |
+| Danger | `#F87171` | `#B91C1C` | `#AE241C` | `#FCA5A5` |

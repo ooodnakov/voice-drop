@@ -74,12 +74,12 @@ install's account, credentials or python path.
 - The window is frameless: the printed title strip is the drag handle, the drawn
   `–` / `×` minimise and close it, and its edges and corners resize it. The card
   fills the window, so widening it widens the ledger columns too.
-- `api & runtime → Theme`: `gruvbox-dark` (default), `gruvbox-light`, `paper`,
-  `slate`, and `system` (follows the OS light/dark preference).
-- The ledger at the bottom prints one line per send with its destination:
-  `voice · #id`, `circle · #id`, `document · #id`, or the failure reason, plus
-  a `retry failed` link that re-queues only what failed, for the original
-  account and recipient.
+- `Settings → Theme`: `Studio Dark` (default), `Studio Light`, `Paper`,
+  `Graphite`, and `System` (follows the OS light/dark preference).
+- The activity feed at the bottom logs one row per send with its media icon and
+  destination (`voice #id`, `circle #id`, `document #id`, or the failure
+  reason), plus a `Retry failed` button that re-queues only what failed for its
+  original account and recipient.
 
 ## Portable layout
 
