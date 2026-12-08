@@ -9,12 +9,13 @@ export default defineConfig({
     'A small desktop window that drops files into Telegram as voice notes, round video notes, or documents.',
 
   head: [
-    ['link', { rel: 'icon', href: '/voice-drop/icon.svg', type: 'image/svg+xml' }]
+    ['link', { rel: 'icon', href: '/voice-drop/icon.svg', type: 'image/svg+xml' }],
+    ['meta', { name: 'theme-color', content: '#0D0F12' }]
   ],
 
   themeConfig: {
     logo: '/icon.svg',
-    siteTitle: 'VOICEDROP',
+    siteTitle: 'VoiceDrop',
 
     search: {
       provider: 'local',

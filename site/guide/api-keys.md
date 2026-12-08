@@ -22,8 +22,8 @@ Telegram requires every third-party client to be registered as an "app". `api_id
 
 ## Paste them into VoiceDrop
 
-1. Launch VoiceDrop. On a fresh install, the **API & runtime** panel opens automatically.
-2. Paste `api_id` and `api_hash`, then press **Save**.
+1. Launch VoiceDrop. On a fresh install, the **Settings** panel opens automatically.
+2. Paste `api_id` and `api_hash`, then press **Save credentials**.
 3. The sign-in panel appears: enter your phone number, the code from Telegram, and your 2FA password if the account has one.
 
 Everything is stored locally on your machine in `data/config.json` next to the executable (or in the per-user data directory if the install directory is read-only — see [Portable Layout & Data](/guide/portable)).

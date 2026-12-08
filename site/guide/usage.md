@@ -2,9 +2,9 @@
 
 ## First run
 
-1. **Configure API keys & check runtime** — On first launch, VoiceDrop opens the **API & runtime** panel. Paste your `api_id` and `api_hash` ([guide](/guide/api-keys)) and press **Save**. The same panel runs diagnostic checks for Python, the Telegram session, and `ffmpeg`.
+1. **Configure API keys & check runtime** — On first launch, VoiceDrop opens the **Settings** panel. Paste your `api_id` and `api_hash` ([guide](/guide/api-keys)) and press **Save credentials**. The same panel runs diagnostic checks for Python, the Telegram session, and `ffmpeg`.
 2. **Sign in** — Enter your phone number (with country code), the confirmation code sent to Telegram, and your 2FA password if the account has one. The Telethon session is saved to `data/accounts/<digits>.session`.
-3. **Pick a recipient and drop a file** — Select a chat in the searchable, keyboard-driven `to` listbox and drop one or more files onto the fill field.
+3. **Pick a recipient and drop a file** — Select a chat in the searchable, keyboard-driven **Send to** listbox and drop one or more files onto the drop area.
 
 VoiceDrop imports nothing from your system: it reads only its own `data/config.json`, so a copied folder or fresh download never inherits another install's account, credentials, or Python path.
 
@@ -20,10 +20,10 @@ The media mapping is fixed — VoiceDrop does not prompt you to pick a message t
 
 Each dropped batch freezes its active account and recipient at the moment of drop. Switching accounts or recipients while items are queued or uploading does not retarget files already in the queue.
 
-## Window & tracking ledger
+## Window & activity feed
 
-- **Frameless window**: the printed title strip acts as the drag handle, the drawn `–` and `×` buttons minimize and close the window, and its edges and corners resize it (minimum `340×260`, default `480×420`).
-- **Fluid card**: the label card fills the window, widening the ledger columns as the window expands and switching to a compact layout below 400 px height.
+- **Frameless window**: the top title bar acts as the drag handle, the drawn `–` and `×` buttons minimize and close the window, and its edges and corners resize it (minimum `340×260`, default `480×420`).
+- **Fluid layout**: the studio window scales smoothly to any size, widening the activity feed as the window expands and switching to a compact layout below 400 px height.
 - **Activity feed**: logs one row per file with a media/status icon and its outcome (`voice #id`, `circle #id`, `document #id`, or the error message). When any files fail, a `Retry failed` button re-queues only the failed items for their original account and recipient.
 
 ## Themes
